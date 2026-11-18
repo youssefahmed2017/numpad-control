@@ -296,13 +296,6 @@ class MainWindow(QMainWindow):
         row.addStretch()
         self.dirty_label = label("", "dim")
         row.addWidget(self.dirty_label)
-        self.learn = ToolButton(text="Learn")
-        self.learn.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-        icons.set_symbol(self.learn, "keyboard")   # filled while Learn is on (buttons.py)
-        self.learn.setCheckable(True)
-        self.learn.setToolTip("Learn mode: press a numpad key to select it here (its action won't run)")
-        self.learn.toggled.connect(self.on_learn_toggled)
-        row.addWidget(self.learn)
         extra = ToolButton(text="Tools")
         extra.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         extra.setLayoutDirection(Qt.RightToLeft)   # the arrow after the word, like Google's menu buttons
@@ -348,6 +341,21 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(0, 8, 14, 8)
         layout.setSpacing(10)
+
+        fabs = QHBoxLayout()   # the first things you reach for, like Gmail's Compose
+        fabs.setSpacing(12)
+        self.learn = Fab("Learn", "keyboard")
+        self.learn.setToolTip("Learn mode: press a numpad key to select it here (its action won't run)")
+        self.learn.setCheckable(True)   # solid while on, with a filled icon
+        self.learn.toggled.connect(self.on_learn_toggled)
+        fabs.addWidget(self.learn)
+        new_profile = Fab("New profile", "add")
+        new_profile.setToolTip("Add a profile: different keys for a different app")
+        new_profile.clicked.connect(lambda: self.profile_dialog(None))
+        fabs.addWidget(new_profile)
+        fabs.addStretch()
+        layout.addLayout(fabs)
+        layout.addSpacing(4)
 
         profiles = QHBoxLayout()
         profiles.addWidget(label("Profile", "heading"))
