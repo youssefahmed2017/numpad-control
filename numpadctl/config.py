@@ -46,6 +46,7 @@ DEFAULT_CONFIG = {
     "updates": "auto",          # install new releases by themselves; "notify" only says so; "off"
     "pause_for_games": "auto",  # with a game with anti-cheat running: "hook" = drop only the keyboard hook, "full" = let go of the numpad (auto: hook on Windows)
     "windows_blocking": "dll",  # Windows: how the numpad's keys are kept from typing: "dll" (default) or "lowlevel" (experimental, see windows_rawinput.py)
+    "game_blocking": "lowlevel",  # Windows, while a game with anti-cheat runs ("hook" mode): "lowlevel" = keep the numpad's keys out of it with the in-process low-level hook, "off" = let them type
     "protected_games": [],      # more program names for that, e.g. ["MyGame.exe"] (games.py has the list)
     "welcomed": False,  # the first-run welcome has been seen
     "hud": {"enabled": True, "opacity": 90},  # the key map shown while the layer key is held (opacity in %)

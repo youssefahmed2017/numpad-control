@@ -37,8 +37,9 @@ Something missing, or something you need first? [Open an issue](https://github.c
   are not possible there; the other window actions go through GNOME's own shortcuts.
 - **32-bit programs and programs running as administrator** do not load the Windows keyboard hook, so the numpad's keys still
   type there (its actions still run). NumLock on the numpad still switches NumLock.
-- **Games with strict anti-cheat:** NumpadControl lets go of the numpad completely while such a game runs. It does not
-  promise anything beyond that.
+- **Games with strict anti-cheat:** while such a game runs, NumpadControl takes its hook DLL out of the game and keeps the
+  numpad's keys away with a low-level hook in its own process (a key may slip through now and then). It is not tested
+  against real anti-cheat yet and does not promise anything beyond that.
 - **Window frames:** the settings window and its dialogs sit in the desktop's own window frame, so their outer corners
   and shadow are the desktop's, not the website's. Everything inside the frame uses the website's sizes.
 - **Windows is the newer side:** its installer and some actions are tested less than Linux's.

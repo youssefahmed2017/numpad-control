@@ -125,7 +125,7 @@ class ServicePausesForGamesTest(unittest.IsolatedAsyncioTestCase):
                 mock.patch.object(daemon.actions, "notify") as notify, \
                 mock.patch.object(daemon.Daemon, "reload_if_changed", lambda self: None):
             d = daemon.Daemon(run_action=lambda *a: None)
-            d.cfg = dict(d.cfg, pause_for_games="hook", grab=True)
+            d.cfg = dict(d.cfg, pause_for_games="hook", grab=True, game_blocking="off")
             loop = asyncio.create_task(d._device_loop())
             await asyncio.sleep(0.1)
             self.assertEqual([grab for _, grab in opened], [True], "hooked before any game")
@@ -146,6 +146,46 @@ class ServicePausesForGamesTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual([grab for _, grab in opened], [True, False, True], "hooked again after the game closed")
             loop.cancel()
         self.assertEqual([c.args[0] for c in notify.call_args_list], ["Numpad hook off", "Numpad back"])
+
+    async def test_game_mode_keeps_the_keys_out_with_the_low_level_hook(self):
+        running = [set()]
+        opened, configured = [], []
+
+        def open_numpad(spec, grab):
+            opened.append((FakeNumpad(), grab))
+            return opened[-1][0]
+
+        with mock.patch.object(daemon, "GAME_CHECK_SECONDS", 0.02), \
+                mock.patch.object(daemon.processes, "running", lambda: running[0]), \
+                mock.patch.object(daemon.numpad_input, "open_numpad", open_numpad), \
+                mock.patch.object(daemon.numpad_input, "configure", lambda cfg, in_game=False: configured.append(in_game)), \
+                mock.patch.object(daemon.numpad_input, "game_grab", lambda cfg: cfg.get("game_blocking") != "off"), \
+                mock.patch.object(daemon.actions, "notify") as notify, \
+                mock.patch.object(daemon.Daemon, "reload_if_changed", lambda self: None):
+            d = daemon.Daemon(run_action=lambda *a: None)
+            d.cfg = dict(d.cfg, pause_for_games="hook", grab=True)
+            loop = asyncio.create_task(d._device_loop())
+            await asyncio.sleep(0.1)
+            running[0] = {"valorant.exe"}
+            await asyncio.sleep(0.2)
+            self.assertEqual([grab for _, grab in opened], [True, True], "reopened, still keeping the keys from typing")
+            self.assertEqual(configured, [False, True], "the backend is told a game runs (so: no DLL)")
+            self.assertEqual(d.hook_off_for, "Valorant")
+            running[0] = set()
+            await asyncio.sleep(0.2)
+            self.assertEqual(configured, [False, True, False])
+            loop.cancel()
+        self.assertEqual([c.args[0] for c in notify.call_args_list], ["Numpad game mode", "Numpad back"])
+
+    async def test_game_blocking_off_lets_the_keys_type(self):
+        d = daemon.Daemon(run_action=lambda *a: None)
+        d.cfg = dict(d.cfg, grab=True, game_blocking="off")
+        with mock.patch.object(daemon.numpad_input, "game_grab", lambda cfg: cfg.get("game_blocking") != "off"):
+            self.assertFalse(d.game_grab())
+            d.cfg["game_blocking"] = "lowlevel"
+            self.assertTrue(d.game_grab())
+            d.cfg["grab"] = False
+            self.assertFalse(d.game_grab(), "a numpad that isn't grabbed at all isn't grabbed in games either")
 
     async def test_off_means_no_checks(self):
         d = daemon.Daemon(run_action=lambda *a: None)

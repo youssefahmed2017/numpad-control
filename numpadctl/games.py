@@ -6,8 +6,9 @@ with anti-cheat dislike DLLs loaded into them, and only the DLL is the problem: 
 puts nothing into any other program. So there are two ways to be careful:
 
   "hook"  the numpad is reopened without the hook DLL while the game runs. The numpad's
-          actions keep working; its keys also reach the game as normal typing. The hook
-          comes back by itself when the game closes. (The default on Windows.)
+          actions keep working, and a low-level hook in this process (nothing loaded into
+          the game) keeps its keys from typing, mostly; "game_blocking": "off" lets them
+          type instead. The DLL comes back by itself when the game closes. (The default on Windows.)
   "full"  the numpad is let go completely: it types like a normal keyboard, nothing is
           read, and it comes back when the game closes.
 
