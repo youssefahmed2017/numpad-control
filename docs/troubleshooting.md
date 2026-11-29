@@ -48,14 +48,15 @@ On Windows, while a game with anti-cheat runs (Valorant, Fortnite, Call of Duty,
 Battlefield, Apex Legends and others, or any game using Easy Anti-Cheat, BattlEye or EA
 Javelin), NumpadControl takes its keyboard hook out of the game's way: the numpad is
 reopened without the hook DLL (the only part that Windows loads into other programs), so
-**your actions keep working**. Instead of the DLL, a low-level keyboard hook (`WH_KEYBOARD_LL`)
-that lives only inside NumpadControl's own process keeps the numpad's keys out of the game. It
-can only hide a key whose Raw Input has already arrived, so now and then a numpad key may still
-type into the game; your main keyboard never loses a key. Running programs are checked twice a second, launcher
+**your actions keep working**. By default the numpad's keys then also type into the game (the tray says
+"Keys type through while … runs (actions still work)"). **Optional and experimental:** set
+`"game_blocking": "lowlevel"` in `config.json` and a low-level keyboard hook (`WH_KEYBOARD_LL`) that lives only
+inside NumpadControl's own process keeps the numpad's keys out of the game instead. It can only hide a key
+whose Raw Input has already arrived, so now and then a numpad key may still type into the game; your main
+keyboard never loses a key. It is off by default because it has not been tested against real anti-cheat yet.
+Running programs are checked twice a second, launcher
 programs included, so the DLL is usually out before the game loads it. The DLL comes back by itself when the game
-closes. The tray shows "Game mode while … runs (no DLL in the game)". `"game_blocking": "off"` drops the low-level
-hook too: then the numpad's keys type into the game (the tray says "Keys type through while … runs (actions still
-work)"). Settings: `"pause_for_games"` (`"auto"`: the
+closes. With `"game_blocking": "lowlevel"` the tray shows "Game mode while … runs (no DLL in the game)". Settings: `"pause_for_games"` (`"auto"`: the
 hook mode on Windows only; `"hook"`; `"full"` or `true`: let go of the numpad completely,
 it then types like a normal keyboard and nothing is read; `false`: never) and
 `"protected_games"` for more program names. This is not tested against real anti-cheat yet

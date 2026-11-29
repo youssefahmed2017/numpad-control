@@ -19,13 +19,15 @@ Goal: 10 models, cheap ones first (AliExpress / local shops, wired and wireless)
 ## Games with anti-cheat
 
 While one of these runs, NumpadControl takes its keyboard hook DLL out by itself (the numpad
-is reopened without it; Raw Input keeps reading it, so the actions still work, and an in-process
-low-level hook keeps its keys out of the game) and puts the hook back when the game closes
+is reopened without it; Raw Input keeps reading it, so the actions still work, and its keys also type
+into the game, unless the experimental `game_blocking`: `"lowlevel"` is set: then an in-process
+low-level hook keeps them out) and puts the hook back when the game closes
 (`numpadctl/games.py`, setting `pause_for_games`: `"hook"` is the default on Windows, `"full"` lets go
-of the numpad completely; `game_blocking`: `"off"` lets the keys type into the game). The test is that
-the game starts and plays normally with NumpadControl running, the tray shows "Game mode while … runs
-(no DLL in the game)", a numpad action (volume, a profile switch) still runs in the game, numpad keys
-mostly don't reach the game's chat, and nothing is flagged in the days after. Needs real hardware: anti-cheat refuses virtual machines.
+of the numpad completely; `game_blocking` is `"off"` by default). The test is that
+the game starts and plays normally with NumpadControl running, the tray shows "Keys type through while … runs"
+(or, with `game_blocking`: `"lowlevel"`, "Game mode while … runs (no DLL in the game)"), a numpad action (volume,
+a profile switch) still runs in the game, with `"lowlevel"` numpad keys mostly don't reach the game's chat, and
+nothing is flagged in the days after. Turn `"lowlevel"` on by default only after a real anti-cheat game passes this. Needs real hardware: anti-cheat refuses virtual machines.
 
 | Game | Anti-cheat | Free to play | Tested by | Result |
 |---|---|---|---|---|

@@ -264,11 +264,12 @@ class LowLevelHookTest(unittest.TestCase):
         finally:
             wr.BLOCKING, wr.IN_GAME = "dll", False
 
-    def test_game_blocking_is_on_unless_turned_off(self):
-        self.assertTrue(wr.game_grab({}))
-        self.assertTrue(wr.game_grab({"game_blocking": "lowlevel"}))
+    def test_game_blocking_is_off_unless_turned_on(self):
+        self.assertFalse(wr.game_grab({}), "off by default: not tested against real anti-cheat yet")
         self.assertFalse(wr.game_grab({"game_blocking": "off"}))
-        self.assertFalse(wr.game_grab({"game_blocking": "OFF"}))
+        self.assertFalse(wr.game_grab({"game_blocking": "nonsense"}))
+        self.assertTrue(wr.game_grab({"game_blocking": "lowlevel"}))
+        self.assertTrue(wr.game_grab({"game_blocking": "LOWLEVEL"}))
 
     def test_a_bad_share_during_a_game_does_not_suggest_the_dll(self):
         listener, _ = self.listener()

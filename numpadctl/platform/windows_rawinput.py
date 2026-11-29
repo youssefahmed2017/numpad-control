@@ -88,8 +88,9 @@ def configure(cfg, in_game=False):
 
 def game_grab(cfg):
     """While a game with anti-cheat runs, keep the numpad's keys from typing (with the low-level hook)?
-    Setting "game_blocking": "lowlevel" (default) or "off" (the keys type into the game, as before 1.0.5)."""
-    return str(cfg.get("game_blocking", "lowlevel")).lower() != "off"
+    Setting "game_blocking": "off" (default: the keys type into the game) or "lowlevel" (opt-in: experimental, not tested
+    against real anti-cheat yet)."""
+    return str(cfg.get("game_blocking", "off")).lower() == "lowlevel"
 
 
 class KBDLLHOOKSTRUCT(ctypes.Structure):

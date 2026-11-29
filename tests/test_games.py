@@ -159,11 +159,11 @@ class ServicePausesForGamesTest(unittest.IsolatedAsyncioTestCase):
                 mock.patch.object(daemon.processes, "running", lambda: running[0]), \
                 mock.patch.object(daemon.numpad_input, "open_numpad", open_numpad), \
                 mock.patch.object(daemon.numpad_input, "configure", lambda cfg, in_game=False: configured.append(in_game)), \
-                mock.patch.object(daemon.numpad_input, "game_grab", lambda cfg: cfg.get("game_blocking") != "off"), \
+                mock.patch.object(daemon.numpad_input, "game_grab", lambda cfg: cfg.get("game_blocking") == "lowlevel"), \
                 mock.patch.object(daemon.actions, "notify") as notify, \
                 mock.patch.object(daemon.Daemon, "reload_if_changed", lambda self: None):
             d = daemon.Daemon(run_action=lambda *a: None)
-            d.cfg = dict(d.cfg, pause_for_games="hook", grab=True)
+            d.cfg = dict(d.cfg, pause_for_games="hook", grab=True, game_blocking="lowlevel")
             loop = asyncio.create_task(d._device_loop())
             await asyncio.sleep(0.1)
             running[0] = {"valorant.exe"}
@@ -179,8 +179,9 @@ class ServicePausesForGamesTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_game_blocking_off_lets_the_keys_type(self):
         d = daemon.Daemon(run_action=lambda *a: None)
+        self.assertEqual(d.cfg["game_blocking"], "off", "the default: nothing new is switched on for anti-cheat games")
         d.cfg = dict(d.cfg, grab=True, game_blocking="off")
-        with mock.patch.object(daemon.numpad_input, "game_grab", lambda cfg: cfg.get("game_blocking") != "off"):
+        with mock.patch.object(daemon.numpad_input, "game_grab", lambda cfg: cfg.get("game_blocking") == "lowlevel"):
             self.assertFalse(d.game_grab())
             d.cfg["game_blocking"] = "lowlevel"
             self.assertTrue(d.game_grab())
