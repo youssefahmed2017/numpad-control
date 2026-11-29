@@ -70,15 +70,27 @@ WNDPROC = _FUNCTYPE(LRESULT, wintypes.HWND, ctypes.c_uint, wintypes.WPARAM, wint
 HOOKPROC = _FUNCTYPE(LRESULT, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
 
 BLOCKING = "dll"  # "dll" (default) or "lowlevel" (experimental), set from the settings by configure()
+IN_GAME = False   # a game with anti-cheat runs: the low-level hook is used whatever "windows_blocking" says
 LL_MIN_SAMPLE = 20      # numpad-type keys seen before the log says how the low-level hook is doing
 LL_GOOD_SHARE = 0.9     # below this share of keys whose keyboard was known in time, it warns
 LL_STALE_SECONDS = 1.0  # Windows silently drops a hook that answered too slowly: noticed after this long
 
 
-def configure(cfg):
-    """Take the Windows-only options from the settings (the service calls this before opening the numpad)."""
-    global BLOCKING
-    BLOCKING = "lowlevel" if str(cfg.get("windows_blocking", "dll")).lower() == "lowlevel" else "dll"
+def configure(cfg, in_game=False):
+    """Take the Windows-only options from the settings (the service calls this before opening the numpad).
+
+    in_game: a game with anti-cheat runs, so the hook DLL must stay out of it; the low-level hook (in this
+    process only, nothing loaded into the game) keeps the numpad's keys from typing instead."""
+    global BLOCKING, IN_GAME
+    IN_GAME = bool(in_game)
+    BLOCKING = "lowlevel" if in_game or str(cfg.get("windows_blocking", "dll")).lower() == "lowlevel" else "dll"
+
+
+def game_grab(cfg):
+    """While a game with anti-cheat runs, keep the numpad's keys from typing (with the low-level hook)?
+    Setting "game_blocking": "off" (default: the keys type into the game) or "lowlevel" (opt-in: experimental, not tested
+    against real anti-cheat yet)."""
+    return str(cfg.get("game_blocking", "off")).lower() == "lowlevel"
 
 
 class KBDLLHOOKSTRUCT(ctypes.Structure):
@@ -458,6 +470,11 @@ class _Listener:
             if self.ll_warned:
                 return
             self.ll_warned = True
+            if IN_GAME:
+                log.warning("low-level hook during a game: the keyboard of a key was known in time for only %d of %d numpad-type "
+                            "keys, so the others type into the game (the hook DLL stays out of games; \"game_blocking\": \"off\" "
+                            "lets every key through)", known, total)
+                return
             log.warning("low-level hook: the keyboard of a key was known in time for only %d of %d numpad-type keys, so the others "
                         "type as usual; set \"windows_blocking\": \"dll\" in config.json to go back to the DLL", known, total)
         elif final and total:

@@ -759,6 +759,11 @@ class Daemon:
             if await self.protected_game() != current:
                 return
 
+    def game_grab(self):
+        """While a game with anti-cheat runs ("hook" mode): are the numpad's keys still kept from typing (by the
+        low-level hook, which stays in this process) rather than typing into the game?"""
+        return bool(self.cfg.get("grab")) and numpad_input.game_grab(self.cfg)
+
     def set_paused_for(self, game, hook_only=False):
         """Record the game the numpad is let go for (full) or only unhooked for (hook_only); None for neither."""
         full, hook = (None, game) if hook_only else (game, None)
@@ -768,6 +773,10 @@ class Daemon:
         if full:
             log.info("%s is running: the numpad is let go until it closes", full)
             actions.notify("Numpad paused", f"{full} is running, so the numpad types normally until it closes.")
+        elif hook and self.game_grab():
+            log.info("%s is running: the hook DLL is dropped until it closes; the low-level hook keeps the numpad's keys from typing", hook)
+            actions.notify("Numpad game mode", f"{hook} is running: nothing of NumpadControl is loaded into it. Your actions "
+                           "still work, and the numpad's keys are kept out of the game (a key may slip through now and then).")
         elif hook:
             log.info("%s is running: the keyboard hook is dropped until it closes (actions still work)", hook)
             actions.notify("Numpad hook off", f"{hook} is running: your actions still work, but the numpad's keys also type "
@@ -860,8 +869,8 @@ class Daemon:
             if game and not hook_only:
                 await asyncio.sleep(GAME_CHECK_SECONDS)
                 continue
-            numpad_input.configure(self.cfg)
-            numpad = numpad_input.open_numpad(self.cfg["device"], self.cfg["grab"] and not game)
+            numpad_input.configure(self.cfg, in_game=bool(game))
+            numpad = numpad_input.open_numpad(self.cfg["device"], self.cfg["grab"] and (not game or self.game_grab()))
             if numpad is None:
                 if not waiting_logged:
                     log.info("numpad %s:%s not found (unplugged, or the udev rule is missing: `lsusb` should list it, see docs/install.md)",

@@ -19,14 +19,20 @@ import os
 from . import IS_WINDOWS
 
 
-def configure(cfg):
+def configure(cfg, in_game=False):
     """Pass the backend options of the settings on (only Windows' Raw Input backend has any)."""
+
+
+def game_grab(cfg):
+    """Can this backend keep the numpad's keys from typing while a game with anti-cheat runs, with nothing
+    loaded into the game? Only Windows' Raw Input backend can (its low-level hook stays in our process)."""
+    return False
 
 
 if IS_WINDOWS and os.environ.get("NUMPADCTL_WINDOWS_BACKEND", "").lower() == "interception":
     from .windows_numpad import detect_device, list_devices, open_numpad  # noqa: F401
 elif IS_WINDOWS:
-    from .windows_rawinput import configure, detect_device, list_devices, open_numpad  # noqa: F401,F811
+    from .windows_rawinput import configure, detect_device, game_grab, list_devices, open_numpad  # noqa: F401,F811
 else:
     from .linux_numpad import detect_device, list_devices, open_device, open_numpad  # noqa: F401
 

@@ -101,6 +101,8 @@ class TrayApp:
         if getattr(self.daemon, "paused_for", None):
             return f"Paused while {self.daemon.paused_for} runs"
         if getattr(self.daemon, "hook_off_for", None):
+            if self.daemon.game_grab():
+                return f"Game mode while {self.daemon.hook_off_for} runs (no DLL in the game)"
             return f"Keys type through while {self.daemon.hook_off_for} runs (actions still work)"
         return "Numpad connected" if self.daemon.numpad is not None else "Numpad not found - plug it in"
 

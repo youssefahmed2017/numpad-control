@@ -258,8 +258,30 @@ class LowLevelHookTest(unittest.TestCase):
             self.assertEqual(wr.BLOCKING, "dll", "anything else is the default")
             wr.configure({})
             self.assertEqual(wr.BLOCKING, "dll")
+            wr.configure({"windows_blocking": "dll"}, in_game=True)
+            self.assertEqual(wr.BLOCKING, "lowlevel", "never the DLL while a game with anti-cheat runs")
+            self.assertTrue(wr.IN_GAME)
         finally:
-            wr.BLOCKING = "dll"
+            wr.BLOCKING, wr.IN_GAME = "dll", False
+
+    def test_game_blocking_is_off_unless_turned_on(self):
+        self.assertFalse(wr.game_grab({}), "off by default: not tested against real anti-cheat yet")
+        self.assertFalse(wr.game_grab({"game_blocking": "off"}))
+        self.assertFalse(wr.game_grab({"game_blocking": "nonsense"}))
+        self.assertTrue(wr.game_grab({"game_blocking": "lowlevel"}))
+        self.assertTrue(wr.game_grab({"game_blocking": "LOWLEVEL"}))
+
+    def test_a_bad_share_during_a_game_does_not_suggest_the_dll(self):
+        listener, _ = self.listener()
+        listener.ll_stats.update(known=5, late=20)
+        try:
+            wr.IN_GAME = True
+            with self.assertLogs("numpadctl", "WARNING") as logs:
+                listener._report_ll()
+        finally:
+            wr.IN_GAME = False
+        self.assertIn("game_blocking", logs.output[0])
+        self.assertNotIn("windows_blocking", logs.output[0])
 
     def test_the_router_knows_whether_a_keys_raw_input_arrived(self):
         router = wr.KeyRouter(lambda device: device == NUMPAD, True, lambda item: None)

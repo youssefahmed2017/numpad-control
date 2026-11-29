@@ -6,6 +6,14 @@ what is planned is in [ROADMAP.md](ROADMAP.md). Dates are the day the release wa
 
 ## [Unreleased]
 
+### Added
+- **Game mode on Windows: an optional way to keep the numpad's keys out of games with anti-cheat** (`"game_blocking":
+  "lowlevel"` in `config.json`; default `"off"`, so nothing changes unless you turn it on). While such a game runs, the hook
+  DLL is still taken out (nothing of NumpadControl is loaded into the game); with this setting the numpad is reopened with
+  the low-level keyboard hook, which runs only inside the service, instead of letting its keys type into the game. A key
+  whose Raw Input isn't there in time still types, so the main keyboard never loses keys. It is off by default because it
+  hasn't been tested against real anti-cheat yet. The tray then shows "Game mode while … runs (no DLL in the game)".
+
 ## [1.0.4] - 2026-11-27
 
 ### Added
