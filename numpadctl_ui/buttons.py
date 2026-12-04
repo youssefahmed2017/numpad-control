@@ -111,13 +111,11 @@ class _Morph:
         if isinstance(self, QToolButton):
             return (c["secondaryContainer"], c["onSecondaryContainer"]) if self.isChecked() else (None, c["primary"])
         if name == "fab":   # tonal FAB, like Gmail's Compose
-            return (c["primary"], c["onPrimary"]) if self.isChecked() else (c["primaryContainer"], c["onPrimaryContainer"])   # solid while on (Learn)
+            return c["primaryContainer"], c["onPrimaryContainer"]
         if name == "fab_secondary":
             return c["secondaryContainer"], c["onSecondaryContainer"]
         if name == "primary":
             return c["primary"], c["onPrimary"]
-        if name == "fab":    # M3 FAB: the primary container, so it stands out without shouting; solid while on
-            return (c["primary"], c["onPrimary"]) if self.isChecked() else (c["primaryContainer"], c["onPrimaryContainer"])
         if name == "flat":
             return None, c["primary"]
         if name == "segment":
