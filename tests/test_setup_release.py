@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SETUP = Path(__file__).resolve().parent.parent / "setup.sh"
+SETUP = Path(__file__).resolve().parent.parent / "site" / "setup.sh"
 
 
 def git(cwd, *args):

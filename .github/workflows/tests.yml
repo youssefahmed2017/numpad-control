@@ -31,13 +31,13 @@ jobs:
       - name: setup.sh menu and a dry run (Linux)
         if: runner.os == 'Linux'
         run: |
-          bash setup.sh --update --dry-run --no-deps --yes
-          bash install.sh --help | head -3
+          bash site/setup.sh --update --dry-run --no-deps --yes
+          bash site/install.sh --help | head -3
       - name: setup.ps1 menu and a dry run (Windows)
         if: runner.os == 'Windows'
         shell: powershell
         run: |
           $env:NUMPAD_ACTION = "quit"
-          .\setup.ps1
+          .\site\setup.ps1
           Remove-Item Env:NUMPAD_ACTION
-          .\setup.ps1 -Update -DryRun
+          .\site\setup.ps1 -Update -DryRun

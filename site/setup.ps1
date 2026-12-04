@@ -1,9 +1,9 @@
 # NumpadControl setup for Windows (Windows PowerShell 5.1 or PowerShell 7): install, uninstall or
 # reinstall/update, from a menu. (The installer .exe from the Releases page does the same without PowerShell.)
 #
-#   irm https://raw.githubusercontent.com/youssefahmed2017/numpad-control/main/setup.ps1 | iex
+#   irm numpad.ahmedabdou.net/install.ps1 | iex
 #
-# or, from a copy of the project:  powershell -ExecutionPolicy Bypass -File setup.ps1 [options]
+# or, from a copy of the project:  powershell -ExecutionPolicy Bypass -File site\setup.ps1 [options]
 #
 # It installs Python if needed (winget), gets the code (git, or a zip download),
 # creates the Python environment, adds Start-menu entries and starts NumpadControl
@@ -112,7 +112,8 @@ function Install-NumpadControl {
     $OldStartMenu = Join-Path $programs "Numpad Control"  # before the rename to NumpadControl
 
     # A copy of the project next to this script is used as it is.
-    if ($ScriptRoot -and (Test-Path (Join-Path $ScriptRoot "numpadctl"))) { $Dir = $ScriptRoot; $here = $true } else { $here = $false }
+    $Root = if ($ScriptRoot) { Split-Path $ScriptRoot -Parent }   # this script lives in site/
+    if ($Root -and (Test-Path (Join-Path $Root "numpadctl"))) { $Dir = $Root; $here = $true } else { $here = $false }
     $VenvPython = Join-Path $Dir ".venv\Scripts\python.exe"
     $VenvPythonw = Join-Path $Dir ".venv\Scripts\pythonw.exe"
     $Launcher = Join-Path $Dir "numpad-control.pyw"
@@ -321,7 +322,7 @@ function Enable-Colors {
 # The logo and the word SETUP come from assets/banner.txt (plain letters, see its header): from a copy
 # of the project we read that file, through "irm | iex" there is none, so download it, or skip the picture.
 function Read-BannerArt {
-    $file = if ($PSScriptRoot) { Join-Path $PSScriptRoot "assets\banner.txt" } else { "" }
+    $file = if ($PSScriptRoot) { Join-Path $PSScriptRoot "..\assets\banner.txt" } else { "" }
     try {
         $text = if ($file -and (Test-Path $file)) { Get-Content $file -Raw }
                 else { (Invoke-WebRequest "$RepoUrl/raw/main/assets/banner.txt" -UseBasicParsing).Content }

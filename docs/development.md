@@ -100,7 +100,7 @@ microphone, EasyEffects and its preset file even if it fails. They need `obs`, `
   copies it), and Lock screen. Not on Windows: going to / moving windows to a
   numbered desktop, floating and the scratchpad (Hyprland only), Do not disturb,
   Run Python, and on-screen popups (notifications instead). Install with
-  `setup.ps1` (see Install → Windows).
+  `site/setup.ps1` (see Install → Windows).
 
 ## Logo and brand files
 The icon and banner are in [`assets/`](../assets/): `icon.svg`, PNGs from 16 to 512 px

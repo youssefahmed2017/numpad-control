@@ -14,7 +14,7 @@ copy: a few tests use Qt's test module, which the app doesn't need.
 ### Linux
 One command (as your normal user; it asks for your password when it needs sudo):
 
-    curl -fsSL https://raw.githubusercontent.com/youssefahmed2017/numpad-control/main/setup.sh | bash
+    curl -fsSL numpad.ahmedabdou.net/install.sh | bash
 
 It shows the NumpadControl logo and a menu: **[1] Install, [2] Uninstall, [3] Reinstall /
 Update, [0] Quit**. (`--install`, `--uninstall` and `--update` skip the menu.) Install:
@@ -33,7 +33,7 @@ Update, [0] Quit**. (`--install`, `--uninstall` and `--update` skip the menu.) I
 7. adds the `numpad-control` command, the app-menu entry and KDE autostart
 8. optionally installs the boot/sleep re-detect fix (below)
 
-Running `./setup.sh` again from the clone and choosing Update updates everything (the menu entry and icon
+Running `site/setup.sh` again from the clone and choosing Update updates everything (the menu entry and icon
 are replaced whole (never deleted or left half-written), and only when they changed, so a running launcher keeps showing the app; the
 system permission rule is kept when unchanged, so an update does not ask for sudo).
 Uninstall removes the service, launcher, menu entry and permission rules, and asks
@@ -48,7 +48,7 @@ settings window start hidden at login.
 ### Windows
 Paste this into PowerShell (as your normal user):
 
-    irm https://raw.githubusercontent.com/youssefahmed2017/numpad-control/main/setup.ps1 | iex
+    irm numpad.ahmedabdou.net/install.ps1 | iex
 
 It installs Python if needed (winget), downloads NumpadControl (git, or a zip if git
 isn't installed), creates the Python environment, adds **NumpadControl** and
@@ -63,7 +63,7 @@ shortcuts and autostart (settings stay); `$env:NUMPAD_INTERCEPTION = "1"` reads 
 numpad through the [Interception](https://github.com/oblitum/Interception) driver
 instead, the old way (an administrator prompt and a restart; some games' anti-cheat
 blocks that driver). From a copy of the project:
-`powershell -ExecutionPolicy Bypass -File setup.ps1 -DryRun`.
+`powershell -ExecutionPolicy Bypass -File site\setup.ps1 -DryRun`.
 
 ### Numpads that need replugging after boot or sleep
 Some cheap numpads aren't detected at boot (the kernel logs `device descriptor

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # NumpadControl setup: install, uninstall, or reinstall/update. Run it and pick from the menu.
 #
-#   curl -fsSL https://raw.githubusercontent.com/youssefahmed2017/numpad-control/main/setup.sh | bash
-#   ./setup.sh                    # from a clone
+#   curl -fsSL numpad.ahmedabdou.net/install.sh | bash
+#   site/setup.sh               # from a clone
 #
 # Options (skip the menu):
 #   --install | --uninstall | --update    do that and quit (--update = reinstall: keeps your settings)
@@ -260,6 +260,7 @@ use_latest_release() {
 }
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
+[ -d "$here/../numpadctl" ] && here="$(cd "$here/.." && pwd)"   # this script lives in site/
 if [ -n "$here" ] && [ -d "$here/numpadctl" ] && [ -f "$here/dist/numpad-control.service" ]; then
     DIR="$here"   # running from a clone: install that one
     note "using $DIR"
@@ -394,7 +395,7 @@ case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) warn "add ~/.local/bin to your P
 bold "Optional: numpads that need replugging after boot or sleep"
 note "Some cheap numpads aren't detected at boot, or go silent after sleep, until replugged."
 if ask "Install the automatic re-detect fix (needs sudo)?"; then
-    run "$DIR/install-usb-fix.sh"
+    run "$DIR/site/install-usb-fix.sh"
 fi
 
 bold "Done"

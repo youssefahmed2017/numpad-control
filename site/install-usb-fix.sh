@@ -2,7 +2,7 @@
 # Installs the boot/resume "virtual replug" for numpads that aren't detected at
 # boot or go silent after sleep. Plug the numpad in before running this.
 set -e
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."   # the project root: this script lives in site/
 info=$(.venv/bin/python -m numpadctl usb-info)   # VENDOR=… PRODUCT=… PORT=…
 echo "$info" | grep -q '^PORT=.' || { echo "Numpad not found - plug it in and try again."; exit 1; }
 echo "Numpad: $(echo $info)"

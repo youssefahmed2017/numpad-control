@@ -38,7 +38,7 @@ New to it? Try the [recipes](docs/recipes.md): a stream deck, a mic panic button
 
 **Linux**
 
-    curl -fsSL https://raw.githubusercontent.com/youssefahmed2017/numpad-control/main/setup.sh | bash
+    curl -fsSL numpad.ahmedabdou.net/install.sh | bash
 
 **Arch Linux (AUR)**
 
@@ -46,7 +46,7 @@ New to it? Try the [recipes](docs/recipes.md): a stream deck, a mic panic button
 
 **Windows** (PowerShell)
 
-    irm https://raw.githubusercontent.com/youssefahmed2017/numpad-control/main/setup.ps1 | iex
+    irm numpad.ahmedabdou.net/install.ps1 | iex
 
 On Windows you can also use the installer from [Releases](https://github.com/youssefahmed2017/numpad-control/releases)
 (`winget install YoussefAhmed.NumpadControl` once it is in winget). It is not code-signed yet,
