@@ -40,10 +40,6 @@ New to it? Try the [recipes](docs/recipes.md): a stream deck, a mic panic button
 
     curl -fsSL numpad.ahmedabdou.net/install.sh | bash
 
-**Arch Linux (AUR)**
-
-    yay -S numpad-control
-
 **Windows** (PowerShell)
 
     irm numpad.ahmedabdou.net/install.ps1 | iex
