@@ -9,8 +9,7 @@ release; zip: swap the folders, keeping `.venv`), updates the Python packages an
 with a notification. On Windows (installed with the installer) the app downloads the newer
 installer, checks it against the signature and runs it silently: the installer closes
 NumpadControl, replaces the files (a plain file swap can't replace ones that are in use) and starts
-it again, and your settings stay. Copies from the AUR are updated by `yay -Syu` instead. Only
-releases are installed, never unfinished work. A copy with local
+it again, and your settings stay. Only releases are installed, never unfinished work. A copy with local
 changes isn't touched. Settings: `"updates"`: `"auto"` (default), `"notify"` (only tell
 you) or `"off"`; `python -m numpadctl update` checks right away.
 
@@ -22,11 +21,11 @@ with the reason. [`SECURITY.md`](../SECURITY.md) says what that does and doesn't
 
 To publish a release, run `tools/release 1.2.3 --key <your key file>` on your own computer. It checks that CI is
 green, sets `__version__`, pushes the commit and the tag, waits for the Release workflow (GitHub release, the
-Windows installer, then the winget update through Komac and the AUR update when their secrets are set), and
+Windows installer, then the winget update through Komac when its secret is set), and
 finally signs the release with your offline key: it shows what it will sign and you type the tag to confirm.
-Until it is signed, installed copies see the release but refuse to install it. The secrets are `WINGET_TOKEN`
-(a personal access token with `public_repo`) and `AUR_SSH_KEY` (the AUR account's private key); a job without
-its secret is skipped. The first winget version of a package is submitted by hand.
+Until it is signed, installed copies see the release but refuse to install it. The secret is `WINGET_TOKEN`
+(a personal access token with `public_repo`); the winget job is skipped when it is missing. The first winget
+version of a package is submitted by hand.
 
 **1.0.4:** an experimental way to keep the numpad from typing on Windows, off by default.
 - **Low-level keyboard hook (experimental).** `"windows_blocking": "lowlevel"` in `config.json` uses a `WH_KEYBOARD_LL` hook in the

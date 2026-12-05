@@ -18,8 +18,6 @@ Something missing, or something you need first? [Open an issue](https://github.c
 
 ## Next
 
-- **The AUR package updates itself on each release.** The workflow step exists; it needs the maintainer's AUR key in the
-  repository's secrets.
 - **A fix for the Windows keyboard hook at exit.** The Windows test run on CI crashes when Windows unloads the hook DLL at
   the very end, after every test has passed (the run is ended without that step to work around it). It has not been seen
   in normal use, but it deserves a real fix, and that needs a Windows machine.
