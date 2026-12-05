@@ -50,7 +50,6 @@ surrounds it.
 - [ ] **README.md and the site** say what is true now: the tested platforms, the install commands, and the pages
   `site/features.html`, `site/download.html` and `site/faq.html` (features, the installer notes, the "Coming" list).
 - [ ] `docs/compatibility.md` has the numpads people have reported since the last release.
-- [ ] `packaging/aur/PKGBUILD`: `depends` has anything new (a new Python package, for example), `pkgrel` is reset to 1.
 - [ ] If the Windows installer got signed (SignPath accepted): remove "not code-signed yet" from the README,
   `site/download.html`, `site/code-signing.html`, `docs/code-signing.md` and `packaging/windows/privacy.txt`.
 
@@ -66,8 +65,6 @@ surrounds it.
 - [ ] **GitHub release notes:** the generated notes are only a "full changelog" link, so paste the CHANGELOG entry in.
 - [ ] **winget:** the first version is submitted by hand (`packaging/winget/render.py`); after that the release workflow's
   Komac job does it, when the `WINGET_TOKEN` secret is set. Check the pull request and answer the reviewers.
-- [ ] **AUR:** the workflow updates it when the `AUR_SSH_KEY` secret is set. Without it, update `pkgver` and the checksum
-  by hand (`updpkgsums`) and push to the AUR.
 - [ ] The website shows the new version everywhere (download page, footer, docs), and the demo video and the screenshots
   still match the app. Re-record the video if the look of the app changed a lot.
 - [ ] The repository's homepage field, social preview and topics are still right.
@@ -77,6 +74,6 @@ surrounds it.
 
 - The **release signing key** stays offline, never in CI or in this repository. Keep a second copy: if it is lost,
   installed copies can no longer update.
-- **`WINGET_TOKEN`** (a classic personal access token with `public_repo`) and **`AUR_SSH_KEY`** are repository secrets.
+- **`WINGET_TOKEN`** (a classic personal access token with `public_repo`) is a repository secret.
 - The website is served by two things, which must both be kept alive: Vercel (project `numpad-control-site`, domain
   numpad.ahmedabdou.net, DNS at Cloudflare, owned by the domain's owner) and GitHub Pages.

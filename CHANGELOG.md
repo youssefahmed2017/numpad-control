@@ -14,6 +14,10 @@ what is planned is in [ROADMAP.md](ROADMAP.md). Dates are the day the release wa
   whose Raw Input isn't there in time still types, so the main keyboard never loses keys. It is off by default because it
   hasn't been tested against real anti-cheat yet. The tray then shows "Game mode while … runs (no DLL in the game)".
 
+### Removed
+- **The AUR package.** Releases no longer publish `numpad-control` to the AUR. There is no Arch package; install with
+  the command on the website.
+
 ## [1.0.4] - 2026-11-27
 
 ### Added
