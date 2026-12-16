@@ -129,17 +129,17 @@ def open_path(path):
     spawn("xdg-open", _not_an_option(path))
 
 
-def desktop_dirs():
+def _desktop_dirs():
     """The folders that hold .desktop files, most specific first (XDG base directory spec)."""
     home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
     dirs = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
     return [Path(d) / "applications" for d in [home, *dirs.split(":")] if d]
 
 
-def find_desktop_file(app_id):
+def _find_desktop_file(app_id):
     """The path of "kitty.desktop" (or None), without Gio. An id like "kde-org.x.desktop" may live in kde/org.x.desktop."""
     names = [app_id] + [app_id[:i] + "/" + app_id[i + 1:] for i, c in enumerate(app_id) if c == "-"]
-    for folder in desktop_dirs():
+    for folder in _desktop_dirs():
         for name in names:
             candidate = folder / name
             if candidate.is_file():
@@ -147,7 +147,7 @@ def find_desktop_file(app_id):
     return None
 
 
-def read_desktop_entry(path):
+def _read_desktop_entry(path):
     """The [Desktop Entry] keys of a .desktop file as a dict (plain keys only, no translations)."""
     entry, inside = {}, False
     try:
@@ -166,18 +166,18 @@ def read_desktop_entry(path):
     return entry
 
 
-def scan_desktop_apps():
+def _scan_desktop_apps():
     """[(name, desktop id)] of the apps a menu would show, read from the .desktop files (for systems without Gio)."""
     here = {d for d in os.environ.get("XDG_CURRENT_DESKTOP", "").lower().split(":") if d}
     apps = {}
-    for folder in desktop_dirs():
+    for folder in _desktop_dirs():
         if not folder.is_dir():
             continue
         for path in folder.rglob("*.desktop"):
             app_id = "-".join(path.relative_to(folder).parts)
             if app_id in apps:
                 continue                                   # an earlier folder wins, as in the spec
-            entry = read_desktop_entry(path)
+            entry = _read_desktop_entry(path)
             if entry.get("Type") != "Application" or not entry.get("Name") or entry.get("Exec") is None:
                 continue
             only = {d.lower() for d in entry.get("OnlyShowIn", "").split(";") if d}
@@ -211,7 +211,7 @@ def _launch_desktop_file(path, app_id):
     if shutil.which("gtk-launch"):
         spawn("gtk-launch", app_id)
         return
-    entry = read_desktop_entry(path)
+    entry = _read_desktop_entry(path)
     if entry.get("TryExec") and not shutil.which(entry["TryExec"]):
         raise SystemActionError(f"app {app_id!r} is not installed")
     try:
@@ -250,7 +250,7 @@ def _gio_desktop_path(app_id):
 
 def launch_app(app_id):
     """app_id: a .desktop file id, e.g. "kitty.desktop". Gio is used when it is there, but nothing needs it."""
-    path = _gio_desktop_path(app_id) or find_desktop_file(app_id)
+    path = _gio_desktop_path(app_id) or _find_desktop_file(app_id)
     if not path:
         raise SystemActionError(f"app {app_id!r} is not installed")
     _launch_desktop_file(path, app_id)

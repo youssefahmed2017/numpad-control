@@ -201,7 +201,7 @@ class WithoutGioTest(unittest.TestCase):
         self.launch(set()).assert_called_once_with("kitty", "--single-instance")
 
     def test_an_id_in_a_subfolder_is_found(self):
-        self.assertTrue(linux_system.find_desktop_file("kde-org.thing.desktop").endswith("kde/org.thing.desktop"))
+        self.assertTrue(linux_system._find_desktop_file("kde-org.thing.desktop").endswith("kde/org.thing.desktop"))
 
     def test_an_app_that_is_not_installed_says_so(self):
         with self.assertRaisesRegex(linux_system.SystemActionError, "not installed"):
@@ -215,7 +215,7 @@ class WithoutGioTest(unittest.TestCase):
         spawn.assert_called_once()
 
     def test_the_app_list_skips_hidden_and_other_desktops_entries(self):
-        self.assertEqual(linux_system.scan_desktop_apps(), [("Kitty", "kitty.desktop"), ("Thing", "kde-org.thing.desktop")])
+        self.assertEqual(linux_system._scan_desktop_apps(), [("Kitty", "kitty.desktop"), ("Thing", "kde-org.thing.desktop")])
 
     def test_the_settings_app_picker_falls_back_to_the_files(self):
         from numpadctl import ui_common
