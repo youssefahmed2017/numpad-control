@@ -14,6 +14,13 @@ what is planned is in [ROADMAP.md](ROADMAP.md). Dates are the day the release wa
   whose Raw Input isn't there in time still types, so the main keyboard never loses keys. It is off by default because it
   hasn't been tested against real anti-cheat yet. The tray then shows "Game mode while … runs (no DLL in the game)".
 
+### Fixed
+- **"Open default browser" and "Launch an app" no longer need the Python Gio bindings.** Without them (or without the
+  `gio` command) NumpadControl finds the `.desktop` file itself and starts the app with `gio launch`, `gtk-launch` or the
+  file's own `Exec=` line, whichever the system has. The app picker in Settings reads the `.desktop` files when Gio is
+  missing, instead of showing an empty list. KDE's do-not-disturb, which really does need the bindings, now says so.
+- Debian 13: launching an app failed because `get_filename()` wants the object passed in (pygobject 3.50 with GLib 2.84).
+
 ### Removed
 - **The AUR package.** Releases no longer publish `numpad-control` to the AUR. There is no Arch package; install with
   the command on the website.

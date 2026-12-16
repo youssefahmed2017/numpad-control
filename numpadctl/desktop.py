@@ -273,7 +273,11 @@ def toggle_dnd():
     if current() == KDE:
         # Plasma's DND for apps: an inhibition that lasts while this process's
         # D-Bus connection lives, so the connection is kept for the process.
-        from gi.repository import Gio, GLib
+        try:
+            from gi.repository import Gio, GLib
+        except ImportError:
+            raise DesktopError("do-not-disturb on KDE needs the Python Gio bindings "
+                               "(python-gobject / python3-gi / python3-gobject)") from None
         if _dnd["bus"] is None:
             _dnd["bus"] = Gio.bus_get_sync(Gio.BusType.SESSION, None)
 

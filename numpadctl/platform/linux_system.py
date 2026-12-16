@@ -6,9 +6,11 @@ meant for the user.
 """
 
 import os
+import shlex
 import shutil
 import subprocess
 import webbrowser
+from pathlib import Path
 
 
 class SystemActionError(Exception):
@@ -127,21 +129,131 @@ def open_path(path):
     spawn("xdg-open", _not_an_option(path))
 
 
-def launch_app(app_id):
-    """app_id: a .desktop file id, e.g. "kitty.desktop"."""
-    import gi
+def desktop_dirs():
+    """The folders that hold .desktop files, most specific first (XDG base directory spec)."""
+    home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    dirs = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    return [Path(d) / "applications" for d in [home, *dirs.split(":")] if d]
+
+
+def find_desktop_file(app_id):
+    """The path of "kitty.desktop" (or None), without Gio. An id like "kde-org.x.desktop" may live in kde/org.x.desktop."""
+    names = [app_id] + [app_id[:i] + "/" + app_id[i + 1:] for i, c in enumerate(app_id) if c == "-"]
+    for folder in desktop_dirs():
+        for name in names:
+            candidate = folder / name
+            if candidate.is_file():
+                return str(candidate)
+    return None
+
+
+def read_desktop_entry(path):
+    """The [Desktop Entry] keys of a .desktop file as a dict (plain keys only, no translations)."""
+    entry, inside = {}, False
     try:
-        gi.require_version("GioUnix", "2.0")
-        from gi.repository.GioUnix import DesktopAppInfo
+        lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return entry
+    for line in lines:
+        line = line.strip()
+        if line.startswith("["):
+            if inside:
+                break
+            inside = line == "[Desktop Entry]"
+        elif inside and "=" in line and not line.startswith("#"):
+            key, _, value = line.partition("=")
+            entry.setdefault(key.strip(), value.strip())
+    return entry
+
+
+def scan_desktop_apps():
+    """[(name, desktop id)] of the apps a menu would show, read from the .desktop files (for systems without Gio)."""
+    here = {d for d in os.environ.get("XDG_CURRENT_DESKTOP", "").lower().split(":") if d}
+    apps = {}
+    for folder in desktop_dirs():
+        if not folder.is_dir():
+            continue
+        for path in folder.rglob("*.desktop"):
+            app_id = "-".join(path.relative_to(folder).parts)
+            if app_id in apps:
+                continue                                   # an earlier folder wins, as in the spec
+            entry = read_desktop_entry(path)
+            if entry.get("Type") != "Application" or not entry.get("Name") or entry.get("Exec") is None:
+                continue
+            only = {d.lower() for d in entry.get("OnlyShowIn", "").split(";") if d}
+            hidden_in = {d.lower() for d in entry.get("NotShowIn", "").split(";") if d}
+            if "true" in (entry.get("NoDisplay", "").lower(), entry.get("Hidden", "").lower()) \
+                    or (only and not only & here) or (hidden_in & here):
+                continue
+            apps[app_id] = entry["Name"]
+    return sorted(((name, app_id) for app_id, name in apps.items()), key=lambda a: a[0].lower())
+
+
+def _exec_argv(entry):
+    """The command line of a .desktop file's Exec= with the %f/%u placeholders dropped (what launching with no files means)."""
+    argv = []
+    for token in shlex.split(entry.get("Exec", "")):
+        if token == "%i":
+            if entry.get("Icon"):
+                argv += ["--icon", entry["Icon"]]
+        elif len(token) == 2 and token[0] == "%" and token[1] != "%":
+            continue                                       # %f %F %u %U %d %D %n %N %c %k %v %m
+        else:
+            argv.append(token.replace("%%", "%"))
+    return argv
+
+
+def _launch_desktop_file(path, app_id):
+    """Start an app from its .desktop file with whichever launcher the system has: gio, gtk-launch, or Exec= itself."""
+    if shutil.which("gio"):
+        spawn("gio", "launch", path)
+        return
+    if shutil.which("gtk-launch"):
+        spawn("gtk-launch", app_id)
+        return
+    entry = read_desktop_entry(path)
+    if entry.get("TryExec") and not shutil.which(entry["TryExec"]):
+        raise SystemActionError(f"app {app_id!r} is not installed")
+    try:
+        argv = _exec_argv(entry)
+    except ValueError:
+        argv = []
+    if not argv:
+        raise SystemActionError(f"can't start {app_id!r}: install gio (libglib2.0-bin / glib2) or gtk-launch")
+    spawn(*argv)
+
+
+def _gio_desktop_path(app_id):
+    """The .desktop file of an app id as Gio sees it; None when the Gio bindings aren't installed."""
+    try:
+        import gi
+        try:
+            gi.require_version("GioUnix", "2.0")
+            from gi.repository.GioUnix import DesktopAppInfo
+        except (ValueError, ImportError):
+            from gi.repository.Gio import DesktopAppInfo
     except (ValueError, ImportError):
-        from gi.repository.Gio import DesktopAppInfo
+        return None
     try:
         info = DesktopAppInfo.new(app_id)
     except TypeError:
         info = None
     if info is None:
         raise SystemActionError(f"app {app_id!r} is not installed")
-    spawn("gio", "launch", info.get_filename())
+    try:
+        return info.get_filename()
+    except TypeError:
+        # pygobject 3.50 with GLib 2.84 (Debian 13) exposes GioUnix's get_filename() as a function that wants the
+        # object passed in, so the plain method call raises this; the "filename" property gives the same path.
+        return info.get_property("filename")
+
+
+def launch_app(app_id):
+    """app_id: a .desktop file id, e.g. "kitty.desktop". Gio is used when it is there, but nothing needs it."""
+    path = _gio_desktop_path(app_id) or find_desktop_file(app_id)
+    if not path:
+        raise SystemActionError(f"app {app_id!r} is not installed")
+    _launch_desktop_file(path, app_id)
 
 
 # ---------------------------------------------------------------- clipboard

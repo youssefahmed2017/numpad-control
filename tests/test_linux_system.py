@@ -1,9 +1,11 @@
+import os
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 if sys.platform == "win32":
     raise unittest.SkipTest("tests the Linux code (Windows has its own tests)")
-import unittest
 from types import SimpleNamespace
 from unittest import mock
 
@@ -135,6 +137,95 @@ class DefaultBrowserTest(unittest.TestCase):
         with self.assertRaisesRegex(linux_system.SystemActionError, "brave.desktop"):
             self.open({"xdg-settings default-web-browser": "brave.desktop", "xdg-mime text/html": "gone.desktop"},
                       installed=set())
+
+
+class LaunchAppTest(unittest.TestCase):
+    """launch_app finds the .desktop file even where GioUnix's get_filename() can't be called as a method."""
+
+    def launch(self, info):
+        gio_unix = SimpleNamespace(DesktopAppInfo=SimpleNamespace(new=lambda app_id: info))
+        gi = SimpleNamespace(require_version=lambda *a: None)
+        modules = {"gi": gi, "gi.repository": SimpleNamespace(GioUnix=gio_unix), "gi.repository.GioUnix": gio_unix}
+        with mock.patch.dict(sys.modules, modules), mock.patch.object(linux_system, "spawn") as spawn, \
+                mock.patch.object(linux_system.shutil, "which", lambda name: "/usr/bin/" + name):
+            linux_system.launch_app("kitty.desktop")
+        return spawn
+
+    def test_normal_get_filename(self):
+        info = SimpleNamespace(get_filename=lambda: "/usr/share/applications/kitty.desktop")
+        self.launch(info).assert_called_once_with("gio", "launch", "/usr/share/applications/kitty.desktop")
+
+    def test_debian_13_get_filename_wants_the_object(self):
+        # pygobject 3.50 + GLib 2.84: "get_filename() takes exactly 1 argument (0 given)"
+        def broken():
+            raise TypeError("GioUnix.DesktopAppInfo.get_filename() takes exactly 1 argument (0 given)")
+        info = SimpleNamespace(get_filename=broken, get_property=lambda name: "/usr/share/applications/kitty.desktop")
+        self.launch(info).assert_called_once_with("gio", "launch", "/usr/share/applications/kitty.desktop")
+
+
+class WithoutGioTest(unittest.TestCase):
+    """Nothing needs the Gio bindings or the gio command: without them apps are found and started the plain way."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        apps = Path(self.dir.name) / "applications"
+        (apps / "kde").mkdir(parents=True)
+        (apps / "kitty.desktop").write_text("[Desktop Entry]\nType=Application\nName=Kitty\nExec=kitty --single-instance %U\n"
+                                            "Icon=kitty\n[Desktop Action x]\nName=Other\n")
+        (apps / "hidden.desktop").write_text("[Desktop Entry]\nType=Application\nName=Hidden\nExec=x\nNoDisplay=true\n")
+        (apps / "kde" / "org.thing.desktop").write_text("[Desktop Entry]\nType=Application\nName=Thing\nExec=thing\n")
+        (apps / "onlykde.desktop").write_text("[Desktop Entry]\nType=Application\nName=OnlyKde\nExec=x\nOnlyShowIn=KDE;\n")
+        env = {"XDG_DATA_HOME": str(Path(self.dir.name) / "none"), "XDG_DATA_DIRS": self.dir.name, "XDG_CURRENT_DESKTOP": "Hyprland"}
+        patcher = mock.patch.dict(os.environ, env)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        no_gi = mock.patch.dict(sys.modules, {"gi": None})      # "import gi" raises ImportError
+        no_gi.start()
+        self.addCleanup(no_gi.stop)
+
+    def launch(self, tools, app_id="kitty.desktop"):
+        with mock.patch.object(linux_system, "spawn") as spawn, \
+                mock.patch.object(linux_system.shutil, "which", lambda name: "/usr/bin/" + name if name in tools else None):
+            linux_system.launch_app(app_id)
+        return spawn
+
+    def test_gio_command_is_used_when_only_the_python_bindings_are_missing(self):
+        path = str(Path(self.dir.name) / "applications/kitty.desktop")
+        self.launch({"gio"}).assert_called_once_with("gio", "launch", path)
+
+    def test_gtk_launch_when_there_is_no_gio(self):
+        self.launch({"gtk-launch"}).assert_called_once_with("gtk-launch", "kitty.desktop")
+
+    def test_the_exec_line_when_there_is_no_launcher_at_all(self):
+        self.launch(set()).assert_called_once_with("kitty", "--single-instance")
+
+    def test_an_id_in_a_subfolder_is_found(self):
+        self.assertTrue(linux_system.find_desktop_file("kde-org.thing.desktop").endswith("kde/org.thing.desktop"))
+
+    def test_an_app_that_is_not_installed_says_so(self):
+        with self.assertRaisesRegex(linux_system.SystemActionError, "not installed"):
+            self.launch({"gio"}, "ghost.desktop")
+
+    def test_the_default_browser_opens_without_gi(self):
+        with mock.patch.object(linux_system, "_default_browsers", lambda: ["kitty.desktop"]), \
+                mock.patch.object(linux_system, "spawn") as spawn, \
+                mock.patch.object(linux_system.shutil, "which", lambda name: "/usr/bin/" + name if name == "gio" else None):
+            linux_system.open_default_browser()
+        spawn.assert_called_once()
+
+    def test_the_app_list_skips_hidden_and_other_desktops_entries(self):
+        self.assertEqual(linux_system.scan_desktop_apps(), [("Kitty", "kitty.desktop"), ("Thing", "kde-org.thing.desktop")])
+
+    def test_the_settings_app_picker_falls_back_to_the_files(self):
+        from numpadctl import ui_common
+        self.assertIn(("Kitty", "kitty.desktop"), ui_common.installed_apps())
+
+    def test_kde_do_not_disturb_explains_what_is_missing(self):
+        from numpadctl import desktop
+        with mock.patch.object(desktop, "current", lambda: desktop.KDE), \
+                self.assertRaisesRegex(desktop.DesktopError, "Gio bindings"):
+            desktop.toggle_dnd()
 
 
 if __name__ == "__main__":
