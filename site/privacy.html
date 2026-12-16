@@ -38,9 +38,18 @@
     </ul>
     <h2>Exporting a profile</h2>
     <p><b>Profile &#8943; &rarr; Export profile&hellip;</b> writes one profile to a file you choose: its name, its match rule and its keys with their actions (<b>including the action text and macros</b>, so look before you share it). It does <b>not</b> include the OBS host, port or password, your other profiles, your settings or your stickers. The file is only written where you save it; nothing is uploaded.</p>
-    <h2>Keeping and deleting your data</h2>
+    <h2>Retention: how long each thing is kept</h2>
     <ul>
-      <li>Your settings and crash files are kept until you delete them. There is no time limit, apart from the 20 newest crash files.</li>
+      <li><b>Settings, action text and the OBS connection</b> (<code>config.json</code>): kept on your computer until you delete them. There is no time limit, and uninstalling does not remove them.</li>
+      <li><b>Stickers:</b> kept in the program's own folder until you delete them.</li>
+      <li><b>Crash files on your computer:</b> the newest 20 are kept; older ones are deleted automatically. Each one stays until then, or until you delete it.</li>
+      <li><b>Exported profile files:</b> they are yours. NumpadControl keeps no copy, so a file stays wherever you saved it until you delete it.</li>
+      <li><b>A crash report you chose to send, or a problem you reported by hand:</b> kept on this site, and listed on the Issues page, until you ask for it to be removed. There is no automatic expiry. Attached pictures are kept the same way.</li>
+      <li><b>The daily hash used against flooding</b> (not your IP address): deleted after one day.</li>
+      <li><b>Website visit counts</b> (GoatCounter): page-view totals with no personal data, so there is nothing to delete.</li>
+    </ul>
+    <h2>Deleting your data</h2>
+    <ul>
       <li><b>Uninstalling</b> removes the program but <b>keeps your settings</b> (<code>%APPDATA%\numpad-control</code>), so a later install picks up where you left off. To remove everything, uninstall, then delete the folders <code>%APPDATA%\numpad-control</code> and <code>%LOCALAPPDATA%\numpad-control</code>.</li>
       <li>To remove only the OBS password: open Settings, clear the password field and save, or delete the <code>obs</code> entry in <code>config.json</code>.</li>
       <li>To remove a crash file: delete it from the <code>crashes</code> folder. A crash report you already sent can be deleted on request (see below).</li>
