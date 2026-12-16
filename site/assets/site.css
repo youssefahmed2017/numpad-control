@@ -136,3 +136,15 @@ main .np-fine { color: var(--on-surface-variant); font-size: .85rem; margin: 4px
 .np-ov-cap { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 12px 20px; font-size: .85rem; color: var(--on-surface-variant);
   background: var(--surface-container-low); }
 @media (max-width: 600px) { .np-ov-desk { height: 520px; } .np-ov-panel { grid-template-columns: 1fr; inset: 12px 12px 44px; } .np-ov-key small { font-size: .5rem; } }
+
+/* Full-width warning strip above the navbar (Mac visitors); in normal flow, so the sticky navbar sits below it */
+.np-warn{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;background:var(--error-container);color:var(--on-error-container)}
+.np-warn span{flex:1}
+.np-warn a{color:inherit;font-weight:600;text-decoration:underline}
+
+/* The 7 nav links need ~1150px; below that use the hamburger drawer instead of letting them run off the screen */
+@media (max-width: 1180px) {
+  header.np-bar nav > .m.l { display: none !important; }
+  header.np-bar nav > button.s { display: inline-flex !important; }
+}
+@media (max-width: 520px) { header.np-bar nav > a.button { display: none; } }

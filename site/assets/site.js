@@ -28,12 +28,12 @@
         <a class="np-brand" href="index.html">${LOGO}NumpadControl</a>
         <div class="max"></div>
         <div class="m l">${links}</div>
-        <button class="circle transparent" data-ui="#np-colours" aria-label="Colours and dark mode">${icon("palette")}</button>
+        <button class="circle transparent" data-ui="#np-palette" aria-label="Colours and dark mode">${icon("palette")}</button>
         <a class="button round" href="download.html#install" data-track="nav-install">${icon("download")}<span>Install</span></a>
       </nav>`;
     document.body.insertAdjacentHTML("beforeend", `
       <dialog class="left" id="np-drawer">
-        <nav class="drawer">
+        <nav class="left max">
           <header><nav><a class="np-brand" href="index.html">${LOGO}NumpadControl</a><div class="max"></div>
             <button class="circle transparent" data-ui="#np-drawer" aria-label="Close">${icon("close")}</button></nav></header>
           ${PAGES.map(([h, t, i]) => `<a href="${h}"${h === here ? ' class="active"' : ""}>${icon(i)}<span>${t}</span></a>`).join("")}
@@ -41,7 +41,7 @@
           <a href="${GITHUB}">${icon("code")}<span>GitHub</span></a>
         </nav>
       </dialog>
-      <dialog id="np-colours" class="round">
+      <dialog id="np-palette" class="round">
         <h5>Pick your colour</h5>
         <div class="np-swatches">${Object.entries(NumpadTheme.seeds).map(([name, hex]) =>
           `<button class="np-swatch" style="background:${hex}" data-accent="${name}" aria-label="${name}" title="${name}" aria-pressed="false"></button>`).join("")}</div>
@@ -49,7 +49,7 @@
         <div class="row" role="group">${["auto", "light", "dark"].map(m =>
           `<button class="chip" data-mode="${m}" aria-pressed="false">${icon({ auto: "brightness_auto", light: "light_mode", dark: "dark_mode" }[m])}<span>${m === "auto" ? "System" : m[0].toUpperCase() + m.slice(1)}</span></button>`).join("")}</div>
         <p class="small-text">The whole site re-tints from one colour, like the app does.</p>
-        <nav class="right-align"><button class="transparent link" data-ui="#np-colours">${icon("close")}<span>Close</span></button></nav>
+        <nav class="right-align"><button class="transparent link" data-ui="#np-palette">${icon("close")}<span>Close</span></button></nav>
       </dialog>`);
     document.querySelector("footer.np-foot").innerHTML = `
       <div class="np-cols">
@@ -63,8 +63,20 @@
         This site counts visits without cookies and keeps nothing about you. Built with <a style="display:inline" href="https://www.beercss.com">BeerCSS</a>.</p>`;
   }
 
+  // Only Mac visitors see the warning banner, and only until they close it in this tab session.
+  function macWarning() {
+    if (!/Mac/.test(navigator.platform) || /iPhone|iPad/.test(navigator.userAgent) || sessionStorage.getItem("np-mac")) return;
+    const bar = document.createElement("div");
+    bar.className = "np-warn";
+    bar.setAttribute("role", "alert");
+    bar.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg><span>NumpadControl doesn't support macOS. <a href="faq.html#macos">Learn more</a></span>
+      <button class="circle transparent small" aria-label="Close">${icon("close")}</button>`;
+    bar.querySelector("button").onclick = () => { sessionStorage.setItem("np-mac", "1"); bar.remove(); };
+    document.body.prepend(bar);
+  }
+
   function wireChrome() {
-    const dialog = document.getElementById("np-colours");
+    const dialog = document.getElementById("np-palette");
     const sync = () => {
       dialog.querySelectorAll("[data-accent]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.accent === NumpadTheme.accent)));
       dialog.querySelectorAll("[data-mode]").forEach(b => {
@@ -219,6 +231,9 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     buildChrome();
+    macWarning();
+    const t = document.getElementById(decodeURIComponent(location.hash.slice(1))); // open the FAQ entry a link points at
+    if (t && t.tagName === 'DETAILS') { t.open = true; t.scrollIntoView(); }
     document.querySelectorAll("[data-icon]").forEach(el => { el.insertAdjacentHTML("afterbegin", icon(el.dataset.icon)); });
     wireChrome();
     wireFabs();
