@@ -15,6 +15,9 @@ what is planned is in [ROADMAP.md](ROADMAP.md). Dates are the day the release wa
   hasn't been tested against real anti-cheat yet. The tray then shows "Game mode while … runs (no DLL in the game)".
 
 ### Fixed
+- **The key map overlay no longer crashes at every login.** The service starts a few seconds before the desktop has a
+  display, and the overlay used to be started anyway (Qt aborted with a core dump, then it retried). It now waits until
+  the Wayland or X11 display exists.
 - **"Open default browser" and "Launch an app" no longer need the Python Gio bindings.** Without them (or without the
   `gio` command) NumpadControl finds the `.desktop` file itself and starts the app with `gio launch`, `gtk-launch` or the
   file's own `Exec=` line, whichever the system has. The app picker in Settings reads the `.desktop` files when Gio is

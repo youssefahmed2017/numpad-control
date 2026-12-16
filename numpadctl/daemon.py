@@ -73,6 +73,22 @@ def kill_stale_hud():
     hud_pid_file().unlink(missing_ok=True)
 
 
+def display_ready(env=None):
+    """Linux: is there a display the overlay can open on? At login the service can start before the desktop has put
+    WAYLAND_DISPLAY / DISPLAY into the session, and Qt then aborts (a core dump) every time it is started."""
+    if IS_WINDOWS:
+        return True
+    env = os.environ if env is None else env
+    wayland, x11 = env.get("WAYLAND_DISPLAY"), env.get("DISPLAY")
+    if wayland:
+        runtime = env.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+        if os.path.exists(wayland if os.path.isabs(wayland) else os.path.join(runtime, wayland)):
+            return True
+    if x11 and x11.startswith(":"):
+        return os.path.exists(f"/tmp/.X11-unix/X{x11[1:].split('.')[0]}")
+    return False
+
+
 def spawn_hud():
     """Start the key map overlay as its own process: on Linux it runs through XWayland (an unmanaged window that
     floats above everything and never takes focus, which Wayland doesn't allow ordinary windows to do)."""
@@ -524,6 +540,9 @@ class Daemon:
             self.stop_hud()
             alive = False
         if not alive and self.hud_wanted() and now >= self.hud_retry:
+            actions.refresh_session_env()
+            if not display_ready():       # the desktop isn't up yet: wait quietly, don't start (and crash) the overlay
+                return
             try:
                 self.hud_proc = spawn_hud()
                 self.hud_sig, self.hud_started = look, now

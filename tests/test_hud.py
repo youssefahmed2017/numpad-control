@@ -234,12 +234,15 @@ class FakeProcess:
 class SupervisorTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.spawned = []
+        self.display = True
 
         def spawn():
             self.spawned.append(FakeProcess())
             return self.spawned[-1]
         for patch in (mock.patch.object(daemon.Daemon, "reload_if_changed", lambda self: None),
                       mock.patch.object(daemon, "spawn_hud", spawn),
+                      mock.patch.object(daemon, "display_ready", lambda env=None: self.display),
+                      mock.patch.object(daemon.actions, "refresh_session_env", lambda: None),
                       mock.patch.object(daemon, "HUD_CHECK_SECONDS", 0.01)):
             patch.start()
             self.addCleanup(patch.stop)
@@ -253,6 +256,16 @@ class SupervisorTest(unittest.IsolatedAsyncioTestCase):
                 break
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
+
+    async def test_it_waits_quietly_for_the_desktop_instead_of_starting_and_crashing(self):
+        self.display = False                      # the service came up before the session had a display
+        self.d.cfg = make_cfg({}, layer_key=".")
+        await self.watch()
+        self.assertEqual(self.spawned, [])
+        self.assertEqual(self.d.hud_failures, 0)
+        self.display = True
+        await self.watch(until=lambda: self.spawned)
+        self.assertEqual(len(self.spawned), 1)
 
     async def test_it_runs_when_a_layer_key_is_set_and_stops_with_the_service(self):
         self.d.cfg = make_cfg({}, layer_key=".")
@@ -541,6 +554,21 @@ class HudWindowTest(unittest.TestCase):
             for _ in range(hud.GONE_AFTER):
                 window.on_message({"event": "status", "running": False})
             quit_app.assert_called_once()
+
+
+@LINUX_ONLY
+class DisplayReadyTest(unittest.TestCase):
+    def test_no_display_variables_means_not_ready(self):
+        self.assertFalse(daemon.display_ready({}))
+
+    def test_a_wayland_name_without_its_socket_is_not_ready(self):
+        self.assertFalse(daemon.display_ready({"WAYLAND_DISPLAY": "wayland-nope", "XDG_RUNTIME_DIR": "/nonexistent"}))
+
+    def test_a_wayland_socket_that_exists_is_ready(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as runtime:
+            open(f"{runtime}/wayland-9", "w").close()
+            self.assertTrue(daemon.display_ready({"WAYLAND_DISPLAY": "wayland-9", "XDG_RUNTIME_DIR": runtime}))
 
 
 if __name__ == "__main__":
