@@ -19,7 +19,7 @@
 <body>
 <header class="fixed np-bar"></header>
 <main class="np">
-<section class="np-page-head np-narrow"><span class="np-label">Privacy</span><h1>Almost nothing, on purpose</h1><p class="np-lead">Last updated November 6, 2026.</p></section><section class="np np-prose-wrap"><div class="np-prose">
+<section class="np-page-head np-narrow"><span class="np-label">Privacy</span><h1>Almost nothing, on purpose</h1><p class="np-lead">Last updated December 16, 2026.</p></section><section class="np np-prose-wrap"><div class="np-prose">
     <h2>The NumpadControl program</h2>
     <p>NumpadControl reads the keys of the numpad you choose, so it can run the actions you set up. It collects nothing: no telemetry, no usage statistics, no account, and nothing you type ever leaves your computer.</p>
     <ul>
@@ -28,6 +28,23 @@
       <li><b>Profile library:</b> nothing is fetched until you open <b>Profile &#8943; &rarr; Browse library&hellip;</b>. Then the program downloads the list of profiles and the profile you pick from the public <code>numpad-controllib</code> repository on GitHub (<code>raw.githubusercontent.com</code>), which sees the request like any visit to a website. Nothing about you or your setup is sent, and a downloaded profile is checked and shown to you before it is added.</li>
       <li><b>Stickers:</b> the pictures you choose for keys are copied into the program's own folder on your computer and never leave it.</li>
     </ul>
+    <h2>What is saved on your computer</h2>
+    <p>These files stay on your computer. NumpadControl never uploads them; the only network uses are the ones listed above. On Windows the folders are under your own user profile (no administrator needed); on Linux they are the matching <code>~/.config</code> and <code>~/.local/state</code> folders.</p>
+    <ul>
+      <li><b>Settings and actions</b> (<code>%APPDATA%\numpad-control\config.json</code>): your profiles, which key runs which action, and the text and settings of those actions: typed text, macros, commands and web addresses, <b>including any password or token you put in an action's text</b>. The file is plain text, so do not put secrets in actions you would not want other programs running as you to read.</li>
+      <li><b>OBS connection</b> (same file): the host, port and, if you set one, the <b>OBS WebSocket password</b>. It is stored as plain text, not encrypted (on Linux the file is readable only by you; on Windows it is protected by your user profile's normal folder permissions). It is sent only to the OBS address you entered, to log in there, and never anywhere else.</li>
+      <li><b>Stickers</b> (inside the program's folder): copies of the pictures you chose for keys.</li>
+      <li><b>Crash files</b> (<code>%LOCALAPPDATA%\numpad-control\state\crashes</code>): when a part of the program crashes, a small file with the error, where it happened, the version and your operating system (user name and home folder taken out) is saved here. Nothing is sent unless you say Yes in the crash dialog. The newest 20 are kept; older ones are deleted automatically.</li>
+    </ul>
+    <h2>Exporting a profile</h2>
+    <p><b>Profile &#8943; &rarr; Export profile&hellip;</b> writes one profile to a file you choose: its name, its match rule and its keys with their actions (<b>including the action text and macros</b>, so look before you share it). It does <b>not</b> include the OBS host, port or password, your other profiles, your settings or your stickers. The file is only written where you save it; nothing is uploaded.</p>
+    <h2>Keeping and deleting your data</h2>
+    <ul>
+      <li>Your settings and crash files are kept until you delete them. There is no time limit, apart from the 20 newest crash files.</li>
+      <li><b>Uninstalling</b> removes the program but <b>keeps your settings</b> (<code>%APPDATA%\numpad-control</code>), so a later install picks up where you left off. To remove everything, uninstall, then delete the folders <code>%APPDATA%\numpad-control</code> and <code>%LOCALAPPDATA%\numpad-control</code>.</li>
+      <li>To remove only the OBS password: open Settings, clear the password field and save, or delete the <code>obs</code> entry in <code>config.json</code>.</li>
+      <li>To remove a crash file: delete it from the <code>crashes</code> folder. A crash report you already sent can be deleted on request (see below).</li>
+    </ul>
     <h2>This website</h2>
     <ul>
       <li><b>Visit counting</b> uses <a href="https://www.goatcounter.com">GoatCounter</a>: no cookies, no tracking across sites, and no personal data stored. It counts page views.</li>
@@ -35,7 +52,7 @@
       <li><b>Fonts, icons and everything else</b> (including the BeerCSS style library) are served from this site itself (hosted on Vercel), with no calls to other font, icon or ad services.</li>
     </ul>
     <h2>Your choices</h2>
-    <p>The website stores no personal data, so there is nothing to delete. For anything else, <a href="https://github.com/youssefahmed2017/numpad-control/issues">open an issue on GitHub</a>.</p>
+    <p>The website stores no personal data, so there is nothing to delete there. To have a crash report or picture you sent removed, or for anything else, <a href="https://github.com/youssefahmed2017/numpad-control/issues">open an issue on GitHub</a>.</p>
   </div></section>
 
 </main>
