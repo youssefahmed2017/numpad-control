@@ -266,8 +266,8 @@ def installed_apps():
         gi.require_version("Gio", "2.0")
         from gi.repository import Gio
     except (ImportError, ValueError):                      # no Gio bindings: read the .desktop files ourselves
-        from .platform import linux_system
-        return linux_system.scan_desktop_apps()
+        from .platform import desktop_files
+        return desktop_files.scan_desktop_apps()
     apps = [(a.get_display_name(), a.get_id()) for a in Gio.AppInfo.get_all() if a.should_show()]
     return sorted(apps, key=lambda a: a[0].lower())
 
