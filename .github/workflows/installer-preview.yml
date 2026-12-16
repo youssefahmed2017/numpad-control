@@ -15,7 +15,7 @@ jobs:
       - run: |
           $setup = (Get-ChildItem build\windows -Filter "NumpadControl-Setup-*.exe").FullName
           powershell -ExecutionPolicy Bypass -File packaging\windows\preview-wizard.ps1 $setup
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: wizard-shots
