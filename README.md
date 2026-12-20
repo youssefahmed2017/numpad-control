@@ -1,6 +1,9 @@
 <p align="center"><img src="assets/banner.png" alt="NumpadControl: your $10 numpad, now a control deck"></p>
 
 # NumpadControl
+> [!INFO]
+> **My Feeling About This Project**: Burnout. No one starring me. No one wants me. No one likes this project. Should I archive this repo?
+
 
 [![Tests](https://github.com/youssefahmed2017/numpad-control/actions/workflows/tests.yml/badge.svg)](https://github.com/youssefahmed2017/numpad-control/actions/workflows/tests.yml)
 
