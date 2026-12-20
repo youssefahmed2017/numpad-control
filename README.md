@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/banner.png" alt="NumpadControl: your $10 numpad, now a control deck"></p>
 
 # NumpadControl
-> [!INFO]
+> [!WARNING]
 > **My Feeling About This Project**: Burnout. No one starring me. No one wants me. No one likes this project. Should I archive this repo?
 
 
