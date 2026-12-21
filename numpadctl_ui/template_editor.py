@@ -1,6 +1,6 @@
 """Write and test your own Python templates inside the app (no terminal, no outside editor).
 
-Profile ⋯ → Add a starter preset… → New template… / Edit…: the code on the left (Python colours, 4-space tabs),
+Tools ▾ → New template… / Manage templates… → Edit…: the code on the left (Python colours, 4-space tabs),
 every action on the right (search, double-click to insert a ready line such as pad.tap("1", "volume_up")), and
 **Try it**, which runs the template exactly as applying would (its own limited process, the same checks;
 numpadctl/templates.py) but only reports what it would add. Save writes it to the templates folder.

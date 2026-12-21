@@ -67,9 +67,16 @@ class QtWindowTest(unittest.TestCase):
     def editor(self, kind):
         return self.w.editor_scroll.widget().findChildren(kind)
 
+    def open_more(self):
+        more = [b for b in self.editor(window_module.PushButton) if b.text() == "More"][0]
+        more.setChecked(True)
+        APP.processEvents()
+
     def pick(self, slot_index, action_id):
         """Choose an action in the slot's dropdown (0 = Press, 1 = Hold, 2 = Double tap)."""
         from numpadctl import actions
+        if slot_index:
+            self.open_more()
         picker = self.editor(ActionPicker)[slot_index]
         picker.choose(actions.ACTIONS.index(actions.BY_ID[action_id]))
         APP.processEvents()  # the editor is rebuilt right after the signal
@@ -293,6 +300,34 @@ class QtWindowTest(unittest.TestCase):
         self.assertEqual(APP.clipboard().text(), "REPORT TEXT")
         dialog.deleteLater()
 
+    def test_tools_holds_templates_profiles_and_sets(self):
+        from PySide6.QtWidgets import QToolButton
+        tools_menu = next(b.menu() for b in self.w.findChildren(QToolButton) if b.text() == "Tools")
+        texts = [a.text() for a in tools_menu.actions() if a.text()]
+        for item in ("New template…", "Manage templates…", "Browse library…", "Profile sets…",
+                     "Add a starter preset…", "Export profile…"):
+            self.assertIn(item, texts)
+        profile_menu = next(b.menu() for b in self.w.findChildren(QToolButton)
+                            if b.accessibleName() == "Profiles: different keys per app")
+        self.assertEqual([a.text() for a in profile_menu.actions() if a.text()],
+                         ["New profile…", "Edit profile…"])
+
+    def test_profile_sets_can_be_added_and_switched(self):
+        from numpadctl import profile_sets
+        root = Path(self.tmp.name)
+        with mock.patch.object(profile_sets, "STATE_DIR", root), \
+                mock.patch.object(profile_sets, "STATE_PATH", root / "profile_set.json"):
+            self.assertTrue(self.w.add_profile_set("Gaming"))
+            self.assertEqual(self.w.profile_heading.text(), "Profile · Default")
+            self.w.select("1")
+            self.pick(0, "mic_mute")
+            self.assertTrue(self.w.show_profile_set("Gaming"))
+            self.assertEqual(self.w.cfg["active_set"], "Gaming")
+            self.assertEqual(self.w.profile_heading.text(), "Profile · Gaming")
+            self.assertEqual(self.w.slot_binding("1", "tap")["action"], "none")
+            self.assertTrue(self.w.show_profile_set("Default"))
+            self.assertEqual(self.w.slot_binding("1", "tap")["action"], "mic_mute")
+
     def test_starter_preset_fills_only_empty_keys(self):
         from numpadctl import presets
         with mock.patch.object(dialogs.PresetDialog, "ask", return_value=presets.BY_NAME["Media and volume"]):
@@ -382,6 +417,7 @@ class QtWindowTest(unittest.TestCase):
         from numpadctl_ui.buttons import SpinBox
         self.w.select("2")
         self.pick(0, "media_play_pause")
+        self.open_more()
         turbo = [c for c in self.editor(QCheckBox) if c.text().startswith("Turbo")][0]
         rate = [s for s in self.editor(SpinBox) if s.accessibleName() == "Turbo rate"][0]
         self.assertFalse(turbo.isChecked())
@@ -398,6 +434,7 @@ class QtWindowTest(unittest.TestCase):
         self.w.select("2")
         self.pick(0, "media_play_pause")
         self.pick(1, "mic_mute")  # the Hold slot
+        self.open_more()
         turbo = [c for c in self.editor(QCheckBox) if c.text().startswith("Turbo")][0]
         self.assertFalse(turbo.isEnabled())
 
@@ -405,13 +442,14 @@ class QtWindowTest(unittest.TestCase):
         from PySide6.QtWidgets import QCheckBox
         self.w.select("2")
         self.pick(0, "shutdown")
+        self.open_more()
         self.assertEqual([c for c in self.editor(QCheckBox) if c.text().startswith("Turbo")], [])
 
     def test_privacy_panic_settings_are_checkboxes(self):
         from PySide6.QtWidgets import QCheckBox
         self.w.select("2")
         self.pick(0, "privacy_panic")
-        boxes = [c for c in self.editor(QCheckBox) if not c.text().startswith("Turbo")]  # (Turbo is on every Press action)
+        boxes = [c for c in self.editor(QCheckBox) if not c.text().startswith("Turbo")]  # (Turbo sits under More)
         self.assertEqual(len(boxes), 5)
         self.assertEqual([b.isChecked() for b in boxes], [True, True, True, True, False])
         boxes[0].setChecked(False)  # "Mute the microphone"
@@ -419,6 +457,67 @@ class QtWindowTest(unittest.TestCase):
         self.assertIs(self.w.keymap()["2"]["tap"]["params"]["mic"], False)
         self.assertTrue(self.w.save())
         self.assertIs(self.saved()["2"]["tap"]["params"]["mic"], False)
+
+    def test_more_starts_closed_and_hides_hold_turbo_and_the_sticker(self):
+        from PySide6.QtWidgets import QCheckBox
+        self.w.select("2")
+        self.pick(0, "media_play_pause")
+        hold = self.editor(ActionPicker)[1]
+        turbo = [c for c in self.editor(QCheckBox) if c.text().startswith("Turbo")][0]
+        sticker = [b for b in self.editor(window_module.PushButton) if "image" in b.text().lower() or b.text() == "Change…"][0]
+        self.assertFalse(hold.isVisibleTo(self.w.editor_scroll.widget()))
+        self.assertFalse(turbo.isVisibleTo(self.w.editor_scroll.widget()))
+        self.assertFalse(sticker.isVisibleTo(self.w.editor_scroll.widget()))
+        self.open_more()
+        self.assertTrue(hold.isVisibleTo(self.w.editor_scroll.widget()))
+        self.assertTrue(turbo.isVisibleTo(self.w.editor_scroll.widget()))
+        self.assertTrue(sticker.isVisibleTo(self.w.editor_scroll.widget()))
+
+    def test_undo_and_redo_the_last_key_change_only(self):
+        from PySide6.QtGui import QShortcut
+        self.assertFalse(self.w.undo_button.isEnabled())
+        self.assertFalse(self.w.redo_button.isEnabled())
+        self.assertEqual({s.key().toString() for s in self.w.findChildren(QShortcut)} & {"Ctrl+Z", "Ctrl+Y", "Ctrl+Shift+Z"},
+                         {"Ctrl+Z", "Ctrl+Y", "Ctrl+Shift+Z"})
+        self.w.select("2")
+        before = copy.deepcopy(self.w.keymap().get("2"))
+        self.pick(0, "open_url")
+        self.assertEqual(self.w.keymap()["2"]["tap"]["action"], "open_url")
+        self.assertTrue(self.w.undo_button.isEnabled())
+        self.w.undo_button.click()
+        self.assertEqual(self.w.keymap().get("2"), before)
+        self.assertFalse(self.w.dirty)
+        self.w.redo_button.click()
+        self.assertEqual(self.w.keymap()["2"]["tap"]["action"], "open_url")
+        url = [e for e in self.editor(QLineEdit) if e.accessibleName() == "URL"][0]
+        url.setText("https://example.com")
+        self.pick(0, "media_stop")
+        self.w.undo()
+        self.assertEqual(self.w.keymap()["2"]["tap"]["action"], "open_url", "only the last change comes back")
+        self.assertEqual(self.w.keymap()["2"]["tap"]["params"]["url"], "https://example.com")
+
+    def test_undo_does_not_cover_creating_a_profile(self):
+        self.w.select("2")
+        self.pick(0, "media_stop")
+        with mock.patch.object(dialogs.ProfileDialog, "ask", return_value=("Streaming", "obs")):
+            self.w.profile_dialog(None)
+        self.assertEqual([p["name"] for p in self.w.cfg["profiles"]], ["Default", "Streaming"])
+        self.w.undo()
+        self.assertEqual([p["name"] for p in self.w.cfg["profiles"]], ["Default", "Streaming"])
+        self.assertEqual(self.w.slot_binding("2", "tap")["action"], "none")
+
+    def test_undo_puts_back_a_macro_step_and_an_app_choice(self):
+        self.w.select("7")
+        self.pick(0, "macro")
+        self.editor(widgets.StepList)[0].add("wait")
+        self.assertEqual(len(self.w.keymap()["7"]["tap"]["params"]["steps"]), 1)
+        self.w.undo()
+        self.assertEqual(self.w.keymap()["7"]["tap"]["params"]["steps"], [])
+        self.w.select("4")
+        self.pick(0, "launch_app")
+        self.assertEqual(self.w.keymap()["4"]["tap"]["params"]["app"], "kitty.desktop")
+        self.w.undo()
+        self.assertNotIn("4", self.w.keymap())
 
 
 if __name__ == "__main__":

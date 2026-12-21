@@ -4,13 +4,14 @@ import copy
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QKeySequence, QLinearGradient, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
     QPushButton, QSizePolicy, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import numpadctl
-from numpadctl import actions, config, devices, keys, logs, presets, profile_io, sticker_packs, stickers, templates, ui_common
+from numpadctl import (actions, config, devices, keys, logs, presets, profile_io, profile_sets, sticker_packs,
+                       stickers, templates, ui_common)
 from numpadctl.platform import IS_WINDOWS
 from .checkbox import Switch
 from . import action_icons, dialogs, effects, icons, motion, sticker_image, theme, tokens, tools, welcome
@@ -238,6 +239,9 @@ class MainWindow(QMainWindow):
         self.profile_index, self.layer, self.selected = 0, False, None
         self.device = ""  # the id of the keyboard shown on the left ("" is the numpad)
         self.dirty = False
+        self._undo = self._redo = None
+        self._replaying = False
+        self._saved_cfg = copy.deepcopy(self.cfg)
         self.on_detected = None
         self.last_status = {"running": False}
         self.tester = None
@@ -273,6 +277,7 @@ class MainWindow(QMainWindow):
         self.refresh_profiles()
         self.refresh_layer_switch()
         self.select("1")
+        self._refresh_undo_buttons()
         self.link = ui_common.ServiceLink(self.on_service_message, self.dispatch)
 
     # ---------------------------------------------------------------- layout
@@ -296,6 +301,12 @@ class MainWindow(QMainWindow):
         row.addStretch()
         self.dirty_label = label("", "dim")
         row.addWidget(self.dirty_label)
+        self.undo_button = icon_button("undo", "Undo the last key change (Ctrl+Z)")
+        self.undo_button.clicked.connect(self.undo)
+        row.addWidget(self.undo_button)
+        self.redo_button = icon_button("replay", "Redo the last key change (Ctrl+Y)")
+        self.redo_button.clicked.connect(self.redo)
+        row.addWidget(self.redo_button)
         self.learn = ToolButton(text="Learn")
         self.learn.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         icons.set_symbol(self.learn, "keyboard")   # filled while Learn is on (buttons.py)
@@ -309,10 +320,27 @@ class MainWindow(QMainWindow):
         icons.set_symbol(extra, "arrow_drop_down")
         extra.setPopupMode(QToolButton.InstantPopup)
         menu = Menu(extra)
+        menu.addSection("Templates")
+        menu.addAction("New template…", self.new_template)
+        menu.addAction("Manage templates…", self.manage_templates)
+        menu.addSection("Profiles")
+        menu.addAction("New profile…", lambda: self.profile_dialog(None))
+        menu.addAction("Edit profile…", lambda: self.profile_dialog(self.profile_index))
+        menu.addAction("Duplicate profile…", lambda: self.profile_dialog(None, copy_from=self.profile_index))
+        menu.addAction("Delete profile", self.delete_profile)
+        menu.addAction("Import profile…", self.import_profile)
+        menu.addAction("Export profile…", self.export_profile)
+        menu.addAction("Browse library…", lambda: self.browse_library())
+        menu.addAction("Profile sets…", self.open_profile_sets)
+        menu.addSection("Fill the pad")
+        menu.addAction("Add a starter preset…", self.add_preset)
+        menu.addAction("Apply sticker pack…", self.apply_sticker_pack)
+        menu.addSection("Check")
         menu.addAction("Key tester…", self.open_tester)
         menu.addAction("Diagnostics…", self.open_diagnostics)
-        menu.addAction("Welcome tour…", self.open_welcome)
         menu.addAction("Copy the log", self.copy_log)
+        menu.addSection("Help")
+        menu.addAction("Welcome tour…", self.open_welcome)
         menu.addSeparator()
         self.follow = menu.addAction("Select a key when I press it")
         self.follow.setCheckable(True)
@@ -322,6 +350,9 @@ class MainWindow(QMainWindow):
         self.follow.toggled.connect(lambda _: self.sync_capture())
         extra.setMenu(menu)
         row.addWidget(extra)
+        QShortcut(QKeySequence("Ctrl+Z"), self, activated=self.undo)
+        QShortcut(QKeySequence("Ctrl+Y"), self, activated=self.redo)
+        QShortcut(QKeySequence("Ctrl+Shift+Z"), self, activated=self.redo)
         self.settings_button = Fab("Settings", "settings", "fab_secondary")
         self.settings_button.clicked.connect(self.open_settings)
         row.addWidget(self.settings_button)
@@ -350,7 +381,8 @@ class MainWindow(QMainWindow):
         layout.setSpacing(10)
 
         profiles = QHBoxLayout()
-        profiles.addWidget(label("Profile", "heading"))
+        self.profile_heading = label("Profile", "heading")
+        profiles.addWidget(self.profile_heading)
         self.profile_combo = ComboBox()
         self.profile_combo.currentIndexChanged.connect(self.on_profile_changed)
         profiles.addWidget(self.profile_combo, 1)
@@ -358,16 +390,7 @@ class MainWindow(QMainWindow):
         menu_button.setPopupMode(QToolButton.InstantPopup)
         menu = Menu(menu_button)
         menu.addAction("New profile…", lambda: self.profile_dialog(None))
-        menu.addAction("Duplicate profile…", lambda: self.profile_dialog(None, copy_from=self.profile_index))
         menu.addAction("Edit profile…", lambda: self.profile_dialog(self.profile_index))
-        menu.addAction("Delete profile", self.delete_profile)
-        menu.addSeparator()
-        menu.addAction("Add a starter preset…", self.add_preset)
-        menu.addAction("Apply sticker pack…", self.apply_sticker_pack)
-        menu.addSeparator()
-        menu.addAction("Export profile…", self.export_profile)
-        menu.addAction("Import profile…", self.import_profile)
-        menu.addAction("Browse library…", lambda: self.browse_library())
         menu_button.setMenu(menu)
         profiles.addWidget(menu_button)
         layout.addLayout(profiles)
@@ -479,6 +502,7 @@ class MainWindow(QMainWindow):
         device = keys.split(key)[0]
         if device and key in self.key_buttons or not device and keys.known(key, self.cfg):
             return
+        self.begin_key_edit()
         self.extra_list(key).append({"id": key, "label": name or keys.label_for(key)})
         self.rebuild_extras()
         self.rebuild_device_extras()
@@ -486,6 +510,7 @@ class MainWindow(QMainWindow):
         self.refresh_pad()
 
     def rename_extra_key(self, key, name):
+        self.begin_key_edit()
         for extra in self.extra_list(key):
             if extra["id"] == key:
                 extra["label"] = name
@@ -496,6 +521,7 @@ class MainWindow(QMainWindow):
         self.mark_dirty()
 
     def remove_extra_key(self, key):
+        self.begin_key_edit()
         device = keys.split(key)[0]
         remaining = [e for e in self.extra_list(key) if e["id"] != key]
         if device:
@@ -681,6 +707,85 @@ class MainWindow(QMainWindow):
         self.dirty = True
         self.dirty_label.setText("Unsaved changes")
 
+    def begin_key_edit(self):
+        """Remember the key setup before this edit. Only the last key change can be undone."""
+        if self._replaying or getattr(self, "_building_editor", False):
+            return
+        self._undo = self._capture_keys()
+        self._redo = None
+        self._refresh_undo_buttons()
+
+    def _capture_keys(self):
+        return copy.deepcopy({
+            "profiles": [{"bindings": p.get("bindings", {}), "layer_bindings": p.get("layer_bindings", {}),
+                          "stickers": p["stickers"] if "stickers" in p else None} for p in self.cfg["profiles"]],
+            "extra_keys": self.cfg["extra_keys"] if "extra_keys" in self.cfg else None,
+            "device_extras": {d["id"]: d["extra_keys"] if "extra_keys" in d else None for d in self.cfg.get("devices", [])},
+            "layer_key": self.cfg.get("layer_key"),
+            "selected": self.selected,
+            "profile_index": self.profile_index,
+            "layer": self.layer,
+        })
+
+    def _restore_keys(self, state):
+        self._replaying = True
+        try:
+            for profile, snap in zip(self.cfg["profiles"], state["profiles"]):
+                profile["bindings"] = copy.deepcopy(snap["bindings"])
+                profile["layer_bindings"] = copy.deepcopy(snap["layer_bindings"])
+                if snap["stickers"] is None:
+                    profile.pop("stickers", None)
+                else:
+                    profile["stickers"] = copy.deepcopy(snap["stickers"])
+            if state["extra_keys"] is None:
+                self.cfg.pop("extra_keys", None)
+            else:
+                self.cfg["extra_keys"] = copy.deepcopy(state["extra_keys"])
+            for device in self.cfg.get("devices", []):
+                extras = state["device_extras"].get(device["id"])
+                if device["id"] not in state["device_extras"]:
+                    continue
+                if extras is None:
+                    device.pop("extra_keys", None)
+                else:
+                    device["extra_keys"] = copy.deepcopy(extras)
+            self.cfg["layer_key"] = state["layer_key"]
+            self.profile_index = min(state["profile_index"], len(self.cfg["profiles"]) - 1)
+            self.rebuild_extras()
+            self.rebuild_device_extras()
+            self.refresh_profiles()
+            self.refresh_layer_switch()
+            self.layer_group.button(1 if state["layer"] else 0).setChecked(True)
+            key = state["selected"] if state["selected"] in self.key_buttons else self.default_key()
+            self.selected = None
+            self.select(key)
+            if self.cfg == self._saved_cfg:
+                self.dirty = False
+                self.dirty_label.setText("")
+            else:
+                self.mark_dirty()
+        finally:
+            self._replaying = False
+        self._refresh_undo_buttons()
+
+    def undo(self):
+        if not self._undo:
+            return
+        self._redo = self._capture_keys()
+        state, self._undo = self._undo, None
+        self._restore_keys(state)
+
+    def redo(self):
+        if not self._redo:
+            return
+        self._undo = self._capture_keys()
+        state, self._redo = self._redo, None
+        self._restore_keys(state)
+
+    def _refresh_undo_buttons(self):
+        self.undo_button.setEnabled(bool(self._undo))
+        self.redo_button.setEnabled(bool(self._redo))
+
     # ---------------------------------------------------------------- the numpad
     def refresh_pad(self, only=None):
         """Update the keys' look and labels: all of them, or just `only` (typing changes one key)."""
@@ -717,6 +822,13 @@ class MainWindow(QMainWindow):
 
     # ---------------------------------------------------------------- the editor
     def build_editor(self, fade=False):
+        self._building_editor = True
+        try:
+            self._fill_editor(fade)
+        finally:
+            self._building_editor = False
+
+    def _fill_editor(self, fade=False):
         key = self.selected
         page = QWidget()
         layout = QVBoxLayout(page)
@@ -744,8 +856,6 @@ class MainWindow(QMainWindow):
             inner.addLayout(row)
             layout.addWidget(frame)
 
-        layout.addWidget(self._sticker_card(key))
-
         if key == self.cfg.get("layer_key"):
             frame, inner = card()
             inner.addWidget(label("This is your layer key", "heading"))
@@ -755,14 +865,39 @@ class MainWindow(QMainWindow):
         else:
             slots = self.slots_for(key)
             has_extra = any(actions.is_set(self.slot_binding(key, s)) for s in slots if s != "tap")
-            for slot in slots:
-                layout.addWidget(self._slot_card(key, slot, has_extra))
+            layout.addWidget(self._slot_card(key, "tap", has_extra))
             if self.profile_index:
                 layout.addWidget(label("Anything left as “(nothing)” here uses the Default profile's action.",
                                        "dim", wrap=True))
             if key == "000":
                 layout.addWidget(label("The 000 key sends three 0s at once, so it can't be held or double-tapped.",
                                        "dim", wrap=True))
+
+        more = PushButton("More")
+        more.setCheckable(True)
+        more.setToolTip("Hold, double tap, turbo and the sticker")
+        body = QWidget()
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.setSpacing(12)
+        if key != self.cfg.get("layer_key"):
+            tap = self.keymap().get(key, {}).get("tap")
+            action = actions.BY_ID.get((tap or {}).get("action"), actions.BY_ID["none"])
+            if tap and action.id != "none" and not action.confirm:
+                frame, inner = card()
+                inner.addWidget(label("Turbo", "heading"))
+                self._turbo_row(inner, key, tap)
+                body_layout.addWidget(frame)
+            slots = self.slots_for(key)
+            has_extra = any(actions.is_set(self.slot_binding(key, s)) for s in slots if s != "tap")
+            for slot in slots:
+                if slot != "tap":
+                    body_layout.addWidget(self._slot_card(key, slot, has_extra))
+        body_layout.addWidget(self._sticker_card(key))
+        body.setVisible(False)   # stays closed even when this key already uses one of these
+        more.toggled.connect(body.setVisible)
+        layout.addWidget(more)
+        layout.addWidget(body)
         layout.addStretch()
         old = self.editor_scroll.takeWidget()
         self.editor_scroll.setWidget(page)
@@ -846,6 +981,7 @@ class MainWindow(QMainWindow):
         if not made:
             QMessageBox.warning(self, "Sticker pack", "None of the pictures could be used.\n\n" + "\n".join(failed[:5]))
             return False
+        self.begin_key_edit()
         self.profile.setdefault("stickers", {}).update(made)
         self.mark_dirty()
         self.refresh_pad()
@@ -874,6 +1010,7 @@ class MainWindow(QMainWindow):
 
     def set_sticker(self, key, name):
         """Give `key` the sticker `name` in this profile ("" takes it away)."""
+        self.begin_key_edit()
         found = self.profile.setdefault("stickers", {})
         if name:
             found[key] = name
@@ -911,10 +1048,8 @@ class MainWindow(QMainWindow):
                 rapid = Switch("Rapid-fire after holding 2 s")
                 rapid.setToolTip("Fires once, then keeps firing if you hold 2 more seconds")
                 rapid.setChecked(actions.rapid_fire(binding))
-                rapid.toggled.connect(lambda on: (binding.__setitem__("rapid", on), self.mark_dirty()))
+                rapid.toggled.connect(lambda on: (self.begin_key_edit(), binding.__setitem__("rapid", on), self.mark_dirty()))
                 layout.addWidget(rapid)
-            if slot == "tap" and not action.confirm:
-                self._turbo_row(layout, key, binding)
             test = PushButton("Test now")
             icons.set_symbol(test, "play_arrow")
             test.clicked.connect(lambda: self.test(slot))
@@ -935,6 +1070,7 @@ class MainWindow(QMainWindow):
         turbo.setChecked(bool(actions.turbo_rate(binding)))
 
         def update(*_):
+            self.begin_key_edit()
             binding["turbo"] = rate.value() if turbo.isChecked() else 0
             rate.setEnabled(turbo.isChecked())
             self.mark_dirty()
@@ -952,6 +1088,7 @@ class MainWindow(QMainWindow):
 
     def on_action_changed(self, slot, index):
         action = actions.ACTIONS[index]
+        self.begin_key_edit()
         self.keymap().setdefault(self.selected, {})[slot] = ui_common.new_binding(action)
         self.mark_dirty()
         self.refresh_pad()
@@ -969,6 +1106,9 @@ class MainWindow(QMainWindow):
         self.profile_index = min(self.profile_index, len(self.cfg["profiles"]) - 1)
         self.profile_combo.setCurrentIndex(self.profile_index)
         self.profile_combo.blockSignals(False)
+        sets = self.cfg.get("sets") or []
+        active = self.cfg.get("active_set", "")
+        self.profile_heading.setText(f"Profile · {active}" if len(sets) > 1 and active else "Profile")
 
     def on_profile_changed(self, index):
         if index >= 0 and index != self.profile_index:
@@ -1010,6 +1150,98 @@ class MainWindow(QMainWindow):
         self.refresh_profiles()
         self.refresh_pad()
         self.build_editor()
+
+    def new_template(self):
+        from .template_editor import TemplateEditor
+        TemplateEditor(self, self).exec()
+
+    def manage_templates(self):
+        dialogs.TemplateListDialog(self).exec()
+
+    def open_profile_sets(self):
+        dialogs.ProfileSetsDialog(self).exec()
+
+    def _set_name_taken(self, name, skip=None):
+        wanted = name.strip().lower()
+        return any(item["name"].lower() == wanted and item["name"] != skip
+                   for item in self.cfg.get("sets") or [])
+
+    def _sync_profiles_into_set(self):
+        mine = profile_sets.pick(self.cfg.setdefault("sets", []), self.cfg.get("active_set"))
+        mine["profiles"] = self.cfg["profiles"]
+
+    def show_profile_set(self, name):
+        """Show `name` on the pad. Unsaved key edits stay in the set they belong to."""
+        self._sync_profiles_into_set()
+        active = profile_sets.pick(self.cfg.get("sets") or [], name)
+        if active["name"] == self.cfg.get("active_set") and self.cfg.get("profiles") is active["profiles"]:
+            return False
+        profile_sets.set_active(active["name"])
+        self.cfg["active_set"] = active["name"]
+        self.cfg["profiles"] = active["profiles"]
+        self.profile_index = 0
+        if self.layer:
+            self.layer_group.button(0).setChecked(True)
+        self.refresh_profiles()
+        self.refresh_layer_switch()
+        self.refresh_pad()
+        self.build_editor()
+        self.toast(f"Profile set: {active['name']}")
+        return True
+
+    def add_profile_set(self, name):
+        name = name.strip()
+        if not name:
+            self.toast("A profile set needs a name.")
+            return False
+        if self._set_name_taken(name):
+            self.toast(f"A profile set is already called “{name}”.")
+            return False
+        self._sync_profiles_into_set()
+        self.cfg.setdefault("sets", []).append({
+            "name": name,
+            "profiles": [{"name": "Default", "match": "", "bindings": {}, "layer_bindings": {}}]})
+        self.mark_dirty()
+        self.refresh_profiles()
+        self.toast(f"Added profile set “{name}”. Switch to it to edit its keys.")
+        return True
+
+    def rename_profile_set(self, old, name):
+        name = name.strip()
+        if not name:
+            self.toast("A profile set needs a name.")
+            return False
+        if self._set_name_taken(name, skip=old):
+            self.toast(f"A profile set is already called “{name}”.")
+            return False
+        for item in self.cfg.get("sets") or []:
+            if item["name"] == old:
+                item["name"] = name
+                break
+        else:
+            return False
+        if self.cfg.get("active_set") == old:
+            profile_sets.set_active(name)
+            self.cfg["active_set"] = name
+        self.mark_dirty()
+        self.refresh_profiles()
+        return True
+
+    def delete_profile_set(self, name):
+        sets = self.cfg.get("sets") or []
+        if len(sets) <= 1:
+            self.toast("The last profile set can't be deleted.")
+            return False
+        if QMessageBox.question(self, "Delete profile set",
+                                f"Delete “{name}”?\nIts profiles and keys will be removed.") != QMessageBox.Yes:
+            return False
+        if self.cfg.get("active_set") == name:
+            other = next(item["name"] for item in sets if item["name"] != name)
+            self.show_profile_set(other)
+        self.cfg["sets"] = [item for item in self.cfg["sets"] if item["name"] != name]
+        self.mark_dirty()
+        self.refresh_profiles()
+        return True
 
     def add_preset(self):
         preset = dialogs.PresetDialog.ask(self, self.profile["name"])
@@ -1383,6 +1615,7 @@ class MainWindow(QMainWindow):
                                  if (kept := {s: b for s, b in slots.items() if actions.is_set(b)})}
         config.save(self.cfg)
         stickers.prune(self.cfg)   # pictures no profile uses any more
+        self._saved_cfg = copy.deepcopy(self.cfg)
         self.dirty = False
         self.dirty_label.setText("")
         self.toast("Saved. The service picks it up automatically.")
@@ -1390,6 +1623,9 @@ class MainWindow(QMainWindow):
 
     def discard_changes(self):
         self.cfg = config.load()
+        self._saved_cfg = copy.deepcopy(self.cfg)
+        self._undo = self._redo = None
+        self._refresh_undo_buttons()
         self.dirty = False
         self.dirty_label.setText("")
         self.refresh_profiles()

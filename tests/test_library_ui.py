@@ -1,4 +1,4 @@
-"""Profile ⋯ → Browse library…: the dialog, and the import it leads to (offscreen, no network)."""
+"""Tools ▾ → Browse library…: the dialog, and the import it leads to (offscreen, no network)."""
 
 import json
 import os

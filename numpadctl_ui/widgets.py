@@ -184,6 +184,8 @@ def param_widget(param, params, window, on_change):
     value = params.get(param.name, param.default)
 
     def changed(new):
+        if hasattr(window, "begin_key_edit"):
+            window.begin_key_edit()
         params[param.name] = new
         on_change()
     if param.kind == "bool":
@@ -312,6 +314,8 @@ class StepList(QWidget):
         self.rebuild()
 
     def change(self, mutate, expand):
+        if hasattr(self.window, "begin_key_edit"):
+            self.window.begin_key_edit()
         mutate()
         self.expanded = expand
         self.on_change()

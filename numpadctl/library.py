@@ -1,7 +1,7 @@
 """The profile library: ready-made profiles to browse and import (github.com/youssefahmed2017/numpad-controllib).
 
 The library has an index.json listing every profile, and the profile files themselves (the same format as
-Export profile…). This module fetches and checks them; the settings window shows them (Profile ⋯ → Browse
+Export profile…). This module fetches and checks them; the settings window shows them (Tools ▾ → Browse
 library…), and a chosen profile is imported exactly like a file someone sent you: profile_io.parse checks it
 and the import dialog shows what it will do. Nothing in the index (official or not, its list of ⚠ actions)
 is trusted to skip that.

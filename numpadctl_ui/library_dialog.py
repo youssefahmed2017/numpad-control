@@ -1,4 +1,4 @@
-"""Profile ⋯ → Browse library…: pick a ready-made profile from the library (numpadctl/library.py)."""
+"""Tools ▾ → Browse library…: pick a ready-made profile from the library (numpadctl/library.py)."""
 
 import threading
 

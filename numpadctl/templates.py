@@ -13,7 +13,7 @@ build(pad) function, and optionally NAME and DESCRIPTION:
         pad.layer.tap("0", "obs_toggle_streaming")
         pad.macro("5", [step("press_keys", keys="ctrl+c"), step("wait", seconds=0.2), step("press_keys", keys="ctrl+v")])
 
-Profile ⋯ → Add a starter preset… lists them; like a preset, a template only fills keys that have nothing yet.
+Tools ▾ → Manage templates… lists them, and Add a starter preset… can apply one; like a preset, a template only fills keys that have nothing yet.
 The whole API is in template_runner.py (Pad), and `python -m numpadctl actions` lists every action id and its
 settings.
 
@@ -202,7 +202,7 @@ EXAMPLE = '''"""My first NumpadControl template.
 build(pad) fills keys: pad.tap / pad.hold / pad.double(key, action_id, setting=value...), the same on
 pad.layer for the layer keys, pad.macro(key, [step(...), ...]) and pad.if_mode(key, mode, then, otherwise).
 Every action is in the list on the right: double-click one to insert its line. "Try it" shows what this would
-add; Save, then pick it in Profile ⋯ → Add a starter preset…. It only fills keys that have nothing yet.
+add; Save, then pick it in Tools ▾ → Add a starter preset…. It only fills keys that have nothing yet.
 """
 
 NAME = "{name}"

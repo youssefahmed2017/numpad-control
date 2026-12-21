@@ -6,7 +6,7 @@ The folder holds one picture per key, named after it: 0.png ... 9.png, 000.png, 
 slash.png, enter.png, numlock.png, backspace.png (png, jpg, gif, webp, bmp or svg). The pack is checked with the same code
 the settings window uses to read it (numpadctl/sticker_packs.py), then written as NumpadControl-stickers-<name>.zip next
 to the folder (or where -o says) with a pack.json that shows the name, author and license when someone applies it:
-Profile ⋯ → Apply sticker pack…
+Tools ▾ → Apply sticker pack…
 
 PNGs under 128 pixels are flagged: stickers are kept at up to 128 px, so a smaller picture is blurry. Draw them at 256 px
 or more, square, with a transparent background.

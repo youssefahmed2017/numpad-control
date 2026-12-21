@@ -258,6 +258,16 @@ class ManageInTheAppTest(unittest.TestCase):
         dialog.list.setCurrentRow(0)   # a built-in preset: nothing to edit or delete
         self.assertFalse(dialog.template_buttons["Delete"].isEnabled())
 
+    def test_manage_templates_lists_only_your_templates(self):
+        from numpadctl_ui import dialogs
+        templates.new_template("Mine")
+        (templates.folder() / "half.py").write_text("def build(pad:\n")
+        dialog = dialogs.TemplateListDialog(self.window)
+        self.addCleanup(dialog.deleteLater)
+        self.assertEqual(sorted(e.name for e in dialog.entries), ["Half", "Mine"])
+        dialog.list.setCurrentRow(0)
+        self.assertTrue(dialog.template_buttons["Edit…"].isEnabled())
+
 
 def Qt_UserRole_1():
     from numpadctl_ui.template_editor import ID_ROLE

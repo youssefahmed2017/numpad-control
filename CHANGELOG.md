@@ -7,6 +7,14 @@ what is planned is in [ROADMAP.md](ROADMAP.md). Dates are the day the release wa
 ## [Unreleased]
 
 ### Added
+- **Undo the last key change.** The top bar has Undo and Redo, and Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z do the same.
+  This covers a key's action, settings, turbo, stickers and extra keys. Only the last change is kept.
+- **Hold, Double tap, turbo and the sticker sit under More.** The Press action and its settings stay in view.
+  More starts closed, even when the key already uses one of those.
+- **Templates, profiles and profile sets live in Tools.** *New template…* and *Manage templates…* open from
+  *Tools ▾*, so the editor is no longer hidden behind a starter preset. Profile import, export, the library,
+  starter presets and sticker packs moved there too. *Profile ⋯* keeps *New profile…* and *Edit profile…*.
+  *Tools ▾ → Profile sets…* switches, adds, renames and deletes whole setups.
 - **Game mode on Windows: an optional way to keep the numpad's keys out of games with anti-cheat** (`"game_blocking":
   "lowlevel"` in `config.json`; default `"off"`, so nothing changes unless you turn it on). While such a game runs, the hook
   DLL is still taken out (nothing of NumpadControl is loaded into the game); with this setting the numpad is reopened with

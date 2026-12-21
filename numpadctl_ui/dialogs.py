@@ -5,8 +5,8 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import (
-    QDialog, QDialogButtonBox, QHBoxLayout, QTabWidget, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
-    QVBoxLayout, QWidget)
+    QDialog, QDialogButtonBox, QHBoxLayout, QInputDialog, QTabWidget, QLineEdit, QListWidget, QListWidgetItem,
+    QMessageBox, QVBoxLayout, QWidget)
 
 from numpadctl import config, desktop, devices, keys, modes, obs, presets, templates, ui_common
 from .checkbox import Switch
@@ -499,6 +499,198 @@ class PresetDialog(QDialog):
     def ask(cls, parent, profile_name):
         dialog = cls(parent, profile_name)
         return dialog.chosen() if dialog.exec() == QDialog.Accepted else None
+
+
+class TemplateListDialog(QDialog):
+    """Tools → Manage templates…: write, edit, import and delete your Python templates."""
+
+    def __init__(self, window):
+        super().__init__(window if isinstance(window, QWidget) else None)
+        self.window = window
+        self.setWindowTitle("Templates")
+        self.setMinimumWidth(500)
+        layout = QVBoxLayout(self)
+        layout.addWidget(label("Templates", "title"))
+        layout.addWidget(label("Your Python templates. Apply one from Tools → Add a starter preset…; "
+                               "it fills only the keys that have nothing yet.", "dim", wrap=True))
+        self.list = QListWidget()
+        layout.addWidget(self.list)
+        self.description = label("", "small", wrap=True)
+        layout.addWidget(self.description)
+        row = QHBoxLayout()
+        self.template_buttons = {}
+        for text, tip, handler in (
+                ("New template…", "Write your own template (Python) in the built-in editor", self.new_template),
+                ("Edit…", "Open the selected template in the editor", self.edit_template),
+                ("Import…", "Add a template file (.py) someone shared with you", self.import_template),
+                ("Delete", "Remove the selected template", self.delete_template)):
+            button = PushButton(text)
+            button.setObjectName("flat")
+            button.setToolTip(tip)
+            button.clicked.connect(handler)
+            row.addWidget(button)
+            self.template_buttons[text] = button
+        row.addStretch()
+        layout.addLayout(row)
+        self.list.currentRowChanged.connect(self._describe)
+        self.list.itemDoubleClicked.connect(lambda _: self.edit_template())
+        buttons = QDialogButtonBox()
+        buttons.addButton(PushButton("Close"), QDialogButtonBox.RejectRole)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self.fill()
+
+    def fill(self):
+        self.entries = templates.list_templates()
+        self.list.clear()
+        for entry in self.entries:
+            text = entry.name
+            if entry.problem:
+                text = f"{entry.name}   ·   {entry.path.name} {entry.problem}"
+            item = QListWidgetItem(text)
+            if entry.problem:
+                item.setForeground(QColor(theme.current.get("error", "#c62828")))
+            self.list.addItem(item)
+        if self.entries:
+            self.list.setCurrentRow(0)
+        else:
+            self._describe(-1)
+
+    def _describe(self, row):
+        entry = self.entries[row] if 0 <= row < len(self.entries) else None
+        self.description.setText((entry.description or "No DESCRIPTION in the file.") + f"\n{entry.path}"
+                                 if entry else "No templates yet. New template… writes one.")
+        for name in ("Edit…", "Delete"):
+            self.template_buttons[name].setEnabled(entry is not None)
+
+    def selected(self):
+        row = self.list.currentRow()
+        return self.entries[row] if 0 <= row < len(self.entries) else None
+
+    def _select(self, path):
+        self.fill()
+        paths = [e.path for e in self.entries]
+        if path in paths:
+            self.list.setCurrentRow(paths.index(path))
+
+    def _edit(self, path=None):
+        from .template_editor import TemplateEditor
+        editor = TemplateEditor(self, self.window, path)
+        if editor.exec() == QDialog.Accepted:
+            self._select(editor.path)
+
+    def new_template(self):
+        self._edit()
+
+    def edit_template(self):
+        template = self.selected()
+        if template:
+            self._edit(template.path)
+
+    def import_template(self, path=None):
+        from PySide6.QtWidgets import QFileDialog
+        path = path or QFileDialog.getOpenFileName(self, "Import a template", str(Path.home()),
+                                                   "Python templates (*.py)")[0]
+        if not path:
+            return
+        try:
+            self._select(templates.import_template(path))
+        except templates.TemplateError as e:
+            QMessageBox.warning(self, "Import template", str(e))
+
+    def delete_template(self):
+        template = self.selected()
+        if template and QMessageBox.question(self, "Delete template",
+                                             f"Delete “{template.name}” ({template.path.name})?") == QMessageBox.Yes:
+            templates.delete_template(template.path)
+            self.fill()
+
+
+class ProfileSetsDialog(QDialog):
+    """Tools → Profile sets…: switch, add, rename and delete whole setups."""
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.window = window
+        self.setWindowTitle("Profile sets")
+        self.setMinimumWidth(420)
+        layout = QVBoxLayout(self)
+        layout.addWidget(label("Profile sets", "title"))
+        layout.addWidget(label("A set is a whole separate setup, with its own Default and per-app profiles. "
+                               "Only the active set does anything.", "dim", wrap=True))
+        self.list = QListWidget()
+        layout.addWidget(self.list)
+        row = QHBoxLayout()
+        self.buttons = {}
+        for text, handler in (("Switch", self.switch), ("New…", self.add),
+                              ("Rename…", self.rename), ("Delete", self.delete)):
+            button = PushButton(text)
+            button.setObjectName("flat")
+            button.clicked.connect(handler)
+            row.addWidget(button)
+            self.buttons[text] = button
+        row.addStretch()
+        layout.addLayout(row)
+        self.list.currentRowChanged.connect(self._buttons)
+        self.list.itemDoubleClicked.connect(lambda _: self.switch())
+        buttons = QDialogButtonBox()
+        buttons.addButton(PushButton("Close"), QDialogButtonBox.RejectRole)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self.fill()
+
+    def fill(self):
+        active = self.window.cfg.get("active_set", "")
+        self.names = [item["name"] for item in self.window.cfg.get("sets") or []]
+        self.list.clear()
+        for name in self.names:
+            self.list.addItem(f"{name}   ·   active" if name == active else name)
+        if active in self.names:
+            self.list.setCurrentRow(self.names.index(active))
+        elif self.names:
+            self.list.setCurrentRow(0)
+        else:
+            self._buttons(-1)
+
+    def selected(self):
+        row = self.list.currentRow()
+        return self.names[row] if 0 <= row < len(self.names) else None
+
+    def _buttons(self, _row):
+        name = self.selected()
+        active = self.window.cfg.get("active_set", "")
+        self.buttons["Switch"].setEnabled(bool(name) and name != active)
+        self.buttons["Rename…"].setEnabled(bool(name))
+        self.buttons["Delete"].setEnabled(bool(name) and len(self.names) > 1)
+
+    def _ask_name(self, title, value=""):
+        name, ok = QInputDialog.getText(self, title, "Name", text=value)
+        return name.strip() if ok else ""
+
+    def switch(self):
+        name = self.selected()
+        if name and self.window.show_profile_set(name):
+            self.fill()
+
+    def add(self):
+        name = self._ask_name("New profile set")
+        if name and self.window.add_profile_set(name):
+            self.fill()
+            self.list.setCurrentRow(self.names.index(name))
+
+    def rename(self):
+        old = self.selected()
+        if not old:
+            return
+        name = self._ask_name("Rename profile set", old)
+        if name and name != old and self.window.rename_profile_set(old, name):
+            self.fill()
+            self.list.setCurrentRow(self.names.index(name))
+
+    def delete(self):
+        name = self.selected()
+        if name and self.window.delete_profile_set(name):
+            self.fill()
 
 
 class AddDeviceDialog(QDialog):

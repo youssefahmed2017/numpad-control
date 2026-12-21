@@ -13,6 +13,13 @@ Part of the [NumpadControl docs](../README.md).
 - **Search the actions.** Click an action and type: "mute" finds the microphone, the
   speakers and OBS, "live" finds the streaming actions. Each one has a one-line
   description, and the ones you used last are listed first under *Recently used*.
+- **Undo the last key change.** Undo and Redo sit in the top bar, and Ctrl+Z undoes while
+  Ctrl+Y or Ctrl+Shift+Z redoes. This covers a key's action, its settings, turbo, stickers
+  and extra keys. Only the last change is kept. Creating, editing or deleting a profile is
+  not undone this way.
+- **More on a key.** Hold, Double tap, turbo, rapid-fire and the sticker sit under **More**.
+  The Press action and its settings stay in view. More starts closed, even when the key
+  already uses one of those.
 - **A different key arrangement.** Some numpads put Backspace below `+` instead of at the top right. Pick
   yours under *Settings → Numpad layout*: the window and the key map are drawn that way. Only the picture
   changes; a key keeps the name the numpad sends, so what you set on Backspace stays on Backspace. (In
@@ -142,7 +149,7 @@ to repeat (volume and app volume, workspaces, next/previous track, Press keys, T
 text) and off for the rest; Sleep / Shut down / Restart never rapid-fire. A slow
 action (e.g. a macro) finishes before the next round starts, so runs never pile up.
 
-**Turbo** (a checkbox on the Press action, with a rate from 1 to 60 per second): hold the key and
+**Turbo** (under **More**, a checkbox with a rate from 1 to 60 per second): hold the key and
 the action keeps firing at that rate until you let go, for any action that is safe to repeat. A quick
 tap is still one press: turbo starts after 0.2 s. It needs a key with only a Press action (a key
 that also has Hold or Double tap waits for you to let go, so there is nothing to repeat), and it
@@ -209,16 +216,16 @@ keyboard in the window also removes the actions set on its keys.
 - **Profiles** (top left): different actions while a given app is focused,
   matched by window class (e.g. `kitty`, `org.kde.dolphin`). Anything a profile
   leaves unset uses Default.
-  The profile menu can create, **duplicate** (copies every key, slot and layer key
-  to start from), edit and delete profiles.
-- **Share a profile.** *Profile ⋯ → Export profile…* saves the selected profile as a small JSON file (only
+  *Profile ⋯* creates and edits the profile you are on. *Tools ▾ → Profiles* duplicates, deletes, imports,
+  exports and opens the library. *Tools ▾ → Profile sets…* switches whole setups.
+- **Share a profile.** *Tools ▾ → Export profile…* saves the selected profile as a small JSON file (only
   its keys, actions and window match: never the OBS password or other settings); *Import profile…* adds one
   you were sent as a new profile (renamed "Name (2)" if the name is taken). Before anything is added you see
   what it will do, with ⚠ on actions that run programs, press keys for you or power the PC off, because an
   imported profile runs on your computer as you: only import files from people you trust. The importer is
   strict: the file must be small, plain JSON of the right shape, and anything it doesn't understand (an action
   from a newer version, a setting that doesn't check out) is left out and listed rather than guessed at.
-- **Profile library.** *Profile ⋯ → Browse library…* lists ready-made profiles from
+- **Profile library.** *Tools ▾ → Browse library…* lists ready-made profiles from
   [numpad-controllib](https://github.com/youssefahmed2017/numpad-controllib): official ones and ones shared by
   the community, with search and the ⚠ actions each one uses. Picking one imports it exactly like a file: it
   is checked the same way and you see what it will do before it is added. Nothing is fetched until you open
@@ -226,12 +233,12 @@ keyboard in the window also removes the actions set on its keys.
   Names and descriptions have control and text-direction characters taken out (so a name can't disguise itself),
   and the library is never fetched over a redirect to plain `http://`. A profile is also checked against the checksum in the library's list, so a half-updated
   online copy is refused instead of imported.
-- **Stickers.** Give a key a picture: select it and press **Choose image…** in the *Sticker* card (PNG, JPG, GIF,
+- **Stickers.** Give a key a picture: select it, open **More**, and press **Choose image…** in the *Sticker* card (PNG, JPG, GIF,
   WebP, BMP or SVG). The picture takes the place of the key's name on the pad and on the key map overlay. A sticker
   belongs to a key of one profile, and a profile with none for a key shows the Default profile's, like it does for
   actions. Pictures are shrunk to at most 128 px and kept in the `stickers` folder of the settings directory; saving
   deletes the ones no profile uses any more. They stay on your computer: exporting a profile leaves them out.
-- **Sticker packs.** A pack gives the whole pad its pictures in one go: **Profile ⋯ → Apply sticker pack…**, pick a `.zip`,
+- **Sticker packs.** A pack gives the whole pad its pictures in one go: **Tools ▾ → Apply sticker pack…**, pick a `.zip`,
   see what will change, confirm. A pack is a zip (or a folder) with one picture per key named after it: `0.png` … `9.png`,
   `000.png`, `dot.png`, `plus.png`, `minus.png`, `star.png`, `slash.png`, `enter.png`, `numlock.png`, `backspace.png`
   (PNG, JPG, GIF, WebP, BMP or SVG), and optionally a `pack.json` with the pack's `name`, `author` and `license`, shown when
@@ -255,7 +262,8 @@ keyboard in the window also removes the actions set on its keys.
   works well) and press it to swap; the name pops up as a confirmation. One active set
   covers every pad and extra keyboard, and the choice is remembered across restarts.
   Settings files from before sets work as they were: your profiles become one set called
-  "Default". In `config.json` they are the `sets` list (`"sets": [{"name": "Coding",
+  "Default". *Tools ▾ → Profile sets…* switches, adds, renames and deletes sets in the window.
+  In `config.json` they are the `sets` list (`"sets": [{"name": "Coding",
   "profiles": [...]}]`); which one is active is saved next to the modes state.
 - **Key map overlay (the "Ghost HUD").** Press **Layer + Enter** and a see-through copy of your numpad
   fades onto the middle of the screen, twice: what each key does normally on the left, and with the
@@ -375,15 +383,16 @@ don't trust.
     journalctl --user -u numpad-control -f  # service log
 
 ## Starter presets
-The ⋯ menu next to Profile → **Add a starter preset…** fills a profile's empty keys for
+**Tools ▾ → Add a starter preset…** fills a profile's empty keys for
 a common job: *Streaming (OBS)*, *Media and volume*, *Editing*, *Windows and desktops*.
 Keys that already do something are never changed, and you can edit everything after.
 (`numpadctl/presets.py`)
 
 ## Your own templates (Python)
-Four starter presets aren't enough for every pad, so you can write your own, all inside the app: Profile ⋯ →
-**Add a starter preset…** lists your templates after the built-in presets, with **New template…**, **Edit…**,
-**Import…** (a `.py` someone shared with you) and **Delete**. The editor shows the code with Python colours and
+Four starter presets aren't enough for every pad, so you can write your own, all inside the app: **Tools ▾ →
+New template…** opens the editor, and **Manage templates…** lists yours with **Edit…**, **Import…** (a `.py`
+someone shared with you) and **Delete**. **Add a starter preset…** still lists templates after the built-in
+presets. The editor shows the code with Python colours and
 every action on the right: search ("obs rec", "volume") and double-click one to insert a ready line such as
 `pad.tap("1", "volume_up")`. **Try it** runs the template and lists what it would add (or the mistake and its
 line) without changing anything; **Save** keeps it. Like a preset, a template only fills keys that have nothing
