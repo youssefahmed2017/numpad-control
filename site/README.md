@@ -46,4 +46,4 @@ app's code when `numpadctl_ui/` changes, and Vercel copies them into the site wh
 `site/img/screenshots/`). The demo video on the home page is `video/numpad-demo.mp4` with its poster
 `img/demo-poster.jpg`: a real numpad filmed on a desk, cut, with the pressed key labelled. It is cut from the real footage and
 labelled with the app's own design tokens (colours, font, key tile). The vertical (9:16) cut for social media is not on
-the site.
+the site. The GIF in the main README (`docs/screenshots/demo.gif`) is its first 4.4 seconds.
