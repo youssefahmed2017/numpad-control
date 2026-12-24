@@ -34,6 +34,9 @@ what is planned is in [ROADMAP.md](ROADMAP.md). Dates are the day the release wa
 - **The settings window can be made narrow again.** Undo and Redo, a long numpad name and the "Keys select here" hint held it
   open (up to about 1500 px), so Settings and Save never shrank to icons. The top bar now measures what fits: the hint gets
   shorter, then hides, then the two buttons become icons. The window opens at 1280 px wide (it was 1120).
+- **The website says what really happens in games with anti-cheat:** on Windows only the keyboard hook comes out, so actions still run
+  and the numpad's keys also type into the game (it said the numpad was let go completely). The Docs page links the recipes, every
+  page has a link preview, and there is a sitemap.
 - The winget manifest template now has the privacy policy's address (`PrivacyUrl`), which winget's reviewers ask for.
 
 ### Removed

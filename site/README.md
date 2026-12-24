@@ -13,7 +13,7 @@ The crash-report API lives in `../api/` (Vercel functions + a Neon database: `DA
 `RATE_SALT` salts the daily address hash). `npm test` runs its tests. Every page has the same skeleton:
 an empty `<header class="appbar">` and `<footer class="site">`, which `assets/site.js` fills
 with the navigation, the colour picker, the phone drawer and the footer. To add a page, copy
-one, then add it to `PAGES` in `site.js`.
+one, then add it to `PAGES` in `site.js` and to `sitemap.xml`, and change its `canonical` and `og:` lines.
 
 ## Assets
 

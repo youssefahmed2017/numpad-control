@@ -6,9 +6,10 @@ body:
   - type: markdown
     attributes:
       value: |
-        NumpadControl lets go of the numpad by itself while a known game with anti-cheat runs
-        (the tray shows "Paused while … runs"). This test checks that the game is happy with
-        NumpadControl running. Please don't change `pause_for_games` to test games on an account
+        On Windows, NumpadControl takes its keyboard hook out while a known game with anti-cheat runs
+        (the tray shows "Keys type through while … runs"). Your actions still run, and the numpad's keys
+        also type into the game. This test checks that the game is happy with NumpadControl running.
+        It is not tested against real anti-cheat yet, so nobody can promise it is safe for your account. Please don't change `pause_for_games` to test games on an account
         you care about.
   - type: input
     id: game
@@ -29,8 +30,8 @@ body:
       label: What happened
       options:
         - label: The game started and played normally
-        - label: The tray showed "Paused while … runs" during the game
-        - label: The numpad worked again after closing the game
+        - label: The tray showed "Keys type through while … runs" during the game
+        - label: The numpad's keys stopped typing again after closing the game
         - label: No warning, kick or ban (still none a few days later)
   - type: input
     id: version

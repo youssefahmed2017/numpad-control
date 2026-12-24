@@ -197,7 +197,8 @@ with the same Press / Hold / Double tap, layers and profiles as the numpad.
   and it means programs you run can read that keyboard's keys, so think twice before allowing a
   keyboard you type passwords on. The app asks you to confirm before it does this, and **Remove this
   keyboard** offers to take the permission away again (the uninstall removes all of them too).
-- **While a game with anti-cheat runs** (see below), extra keyboards are let go like the numpad.
+- **While a game with anti-cheat runs**, extra keyboards keep working. They are let go only if you set
+  `"pause_for_games": "full"` ([more](troubleshooting.md#games-with-anti-cheat)).
 - **Not on Windows yet** (the window hides the Device row there).
 
 The settings file keeps them in `devices`, and a key of an extra keyboard is written with

@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FAQ · NumpadControl</title>
 <meta name="description" content="Answers about NumpadControl: which numpads work, games and anti-cheat, privacy, Windows, Linux and Mac.">
+<link rel="canonical" href="https://numpad.ahmedabdou.net/faq.html">
+<meta property="og:url" content="https://numpad.ahmedabdou.net/faq.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NumpadControl">
+<meta property="og:title" content="FAQ · NumpadControl">
+<meta property="og:description" content="Answers about NumpadControl: which numpads work, games and anti-cheat, privacy, Windows, Linux and Mac.">
+<meta property="og:image" content="https://numpad.ahmedabdou.net/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#fff7fa">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
@@ -28,8 +38,8 @@
     <details><summary>My numpad keeps dropping off USB.</summary><p>Some cheap numpads reset on a weak connection. Try a rear port on the computer, straight in and not through a hub, and another cable. The kernel log (<code>journalctl -k</code>) shows the disconnects if it is the hardware.</p></details>
 
     <h2>Games</h2>
-    <details><summary>Can it get me banned?</summary><p>NumpadControl installs no driver. On Windows it does load a small keyboard hook into other programs, which some anti-cheat dislikes, so while a game with strict anti-cheat runs (Valorant, League of Legends, Fortnite, Call of Duty, Apex Legends, Battlefield and any game using Easy Anti-Cheat or BattlEye) it lets go of your numpad completely and takes it back when the game closes. That is the protection: it steps aside instead of promising nothing can go wrong.</p></details>
-    <details><summary>Does it work in games at all, then?</summary><p>In most games, yes. In the protected ones above, the numpad types normally while the game runs: that's the safe choice. You can add your own games to the list.</p></details>
+    <details><summary>Can it get me banned?</summary><p>NumpadControl installs no driver. On Windows it does load a small keyboard hook into other programs, which some anti-cheat dislikes, so while a game with strict anti-cheat runs (Valorant, League of Legends, Fortnite, Call of Duty, Apex Legends, Battlefield and any game using Easy Anti-Cheat or BattlEye) it takes that hook out and puts it back when the game closes. The hook is usually out before the game has finished starting. This is not tested against real anti-cheat yet, so there is no promise that nothing can go wrong. If you want to be extra careful, set <code>"pause_for_games": "full"</code> in <code>config.json</code> and it lets go of the numpad completely, or quit NumpadControl before you play.</p></details>
+    <details><summary>Does it work in games at all, then?</summary><p>In most games, yes. In the protected ones above, your actions still run on Windows, but the numpad's keys also type into the game, because the hook that stops them is out. You can add your own games to the list. On Linux there is no hook, so nothing changes while you play.</p></details>
 
     <h2>Privacy</h2>
     <details><summary>It reads my keys. Does it record what I type?</summary><p>No. It only acts on your numpad's keys, everything stays on your computer, and it collects nothing, so there is no telemetry and no account to make. NumpadControl is open source, so anyone can check.</p></details>
