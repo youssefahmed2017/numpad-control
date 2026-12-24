@@ -36,6 +36,14 @@ New to it? Try the [recipes](docs/recipes.md): a stream deck, a mic panic button
 
 ## Install
 
+| Platform | Download |
+|----------|----------|
+| Linux    | [![Install on Linux](https://img.shields.io/badge/Install%20on-Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://numpad.ahmedabdou.net/) |
+| Windows  | [![Download for Windows](https://img.shields.io/badge/Download%20for-Windows-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/youssefahmed2017/numpad-control/releases/latest) |
+| Source   | [![Get it on GitHub](https://img.shields.io/badge/Get%20it%20on-GitHub-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/youssefahmed2017/numpad-control) |
+
+Or use the commands below.
+
 **Linux**
 
     curl -fsSL numpad.ahmedabdou.net/install.sh | bash
