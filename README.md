@@ -48,6 +48,9 @@ Or use the commands below.
 
     curl -fsSL numpad.ahmedabdou.net/install.sh | bash
 
+The script installs only a release signed with the author's key, and nothing if none checks out
+(the key's fingerprint is in [SECURITY.md](SECURITY.md)).
+
 **Windows** (PowerShell)
 
     irm numpad.ahmedabdou.net/install.ps1 | iex

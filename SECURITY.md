@@ -16,6 +16,16 @@ and the details are public afterwards.
   **not** protect against a stolen *signing key* (keep it offline, with a second copy) or against
   code you sign by mistake. The first signed release is the one that starts this: earlier copies trusted
   GitHub alone.
+- **A new install on Linux** (`install.sh` / `setup.sh`). It goes to the newest release whose `release.sig` is signed
+  by the release key for that exact commit, and installs nothing at all if no release verifies (a tag someone else
+  pushed, a moved tag, another key, a copied signature are all skipped or refused: `tests/test_setup_release.py`). The
+  key the script trusts is written in the script, not read from the code it is checking. A first install still
+  trusts the script you were given, because it can't check itself: if the GitHub account were stolen, that script
+  could be changed too. So the key's fingerprint is published here and should be compared from another place
+  (another site, a post from another account) before a first install you care about:
+  `sha256 of the 32 raw public-key bytes = 2d0318829e0b5d00a1c909c3edbf41611b26354053a8891d7eb873024e461b40`
+  (print it with `python3 -c "import base64,hashlib;print(hashlib.sha256(base64.b64decode('YM2e0vgEBBJ7IBL7YBERWofJAwPBXEQnudhcUuqB060=')).hexdigest())"`).
+  The Windows `setup.ps1` does not check signatures yet; the Windows installer and winget are the safer ways in.
 - **Run Python.** Snippets are checked before saving and before running, run in a separate process with
   CPU, memory, file and process limits, and can only *ask* the app to open a web page or show a
   notification (a few times, with short text). It is a guardrail, not a perfect jail: don't run

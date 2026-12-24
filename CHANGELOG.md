@@ -6,6 +6,8 @@ what is planned is in [ROADMAP.md](ROADMAP.md). Dates are the day the release wa
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-24
+
 ### Added
 - **Undo the last key change.** The top bar has Undo and Redo, and Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z do the same.
   This covers a key's action, settings, turbo, stickers and extra keys. Only the last change is kept.
@@ -21,6 +23,14 @@ what is planned is in [ROADMAP.md](ROADMAP.md). Dates are the day the release wa
   the low-level keyboard hook, which runs only inside the service, instead of letting its keys type into the game. A key
   whose Raw Input isn't there in time still types, so the main keyboard never loses keys. It is off by default because it
   hasn't been tested against real anti-cheat yet. The tray then shows "Game mode while … runs (no DLL in the game)".
+
+### Security
+- **A new Linux install (`install.sh` / `setup.sh`) now checks the release signature.** It used to check out the newest
+  tag without looking at it, so a tag pushed by someone who had taken over the GitHub account would have gone onto every
+  new install and every re-run of the script (only the in-app updater checked). It now goes to the newest release signed
+  by the release key for that exact commit, skips and names any tag that isn't, and installs nothing when none verifies.
+  Tests try the attacks (unsigned tag, another key, a copied signature, a moved tag, deleted tags, a swapped key file).
+  The key's fingerprint is in SECURITY.md to compare from another place.
 
 ### Fixed
 - **The key map overlay no longer crashes at every login.** The service starts a few seconds before the desktop has a

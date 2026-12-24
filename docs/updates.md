@@ -10,7 +10,8 @@ with a notification. On Windows (installed with the installer) the app downloads
 installer, checks it against the signature and runs it silently: the installer closes
 NumpadControl, replaces the files (a plain file swap can't replace ones that are in use) and starts
 it again, and your settings stay. Only releases are installed, never unfinished work. A copy with local
-changes isn't touched. Settings: `"updates"`: `"auto"` (default), `"notify"` (only tell
+changes isn't touched. A new Linux install (`install.sh`) and a re-run of `setup.sh` check the same signature
+before they use a release, and install nothing when none is signed. Settings: `"updates"`: `"auto"` (default), `"notify"` (only tell
 you) or `"off"`; `python -m numpadctl update` checks right away.
 
 **Releases are signed.** The updater installs only releases signed with the author's offline

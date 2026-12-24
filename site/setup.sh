@@ -225,16 +225,29 @@ if [ "$DEPS" = 1 ]; then
         # python3-evdev: pip would have to compile evdev (no wheel), which needs a compiler and Python headers.
         # The xcb libraries are what Qt's X11 backend loads: the key map overlay and every X11 desktop need them,
         # and a stock Ubuntu image doesn't have them all (tested on 24.04).
-        run sudo apt-get install -y git python3 python3-venv python3-gi python3-evdev \
+        # libglib2.0-bin: the "gio" command that "Launch an app" runs; a minimal Debian (Hyprland, no GNOME) doesn't have it.
+        run sudo apt-get install -y git python3 python3-venv python3-gi python3-evdev libglib2.0-bin \
             libnotify-bin xdg-utils wl-clipboard ydotool playerctl wireplumber pulseaudio-utils \
             libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
-            libxcb-keysyms1 libxcb-render-util0 libxcb-xkb1
-        warn "Install your desktop's extras yourself if needed (Hyprland: swayosd grim slurp dunst; KDE: kdotool spectacle)."
+            libxcb-keysyms1 libxcb-render-util0 libxcb-xkb1 || {
+            warn "apt couldn't install everything above (see its message)."
+            # Debian 13 only has Hyprland in trixie-backports. That pulls newer libraries (pipewire, libxkbcommon) from
+            # backports, and then these stable packages no longer fit them.
+            policy=$(apt-cache policy 2> /dev/null || true)   # (not piped into grep -q: with pipefail that can fail on SIGPIPE)
+            case "$policy" in *backports*)
+                warn "If you installed Hyprland (or anything else) from backports, take the rest from there too, then run this again:"
+                warn "  sudo apt install -t $(. /etc/os-release && echo "${VERSION_CODENAME:-trixie}")-backports wireplumber pipewire pulseaudio-utils" ;;
+            esac
+            exit 1
+        }
+        warn "Install your desktop's extras yourself if needed (Hyprland: swayosd grim slurp dunst; KDE: kde-spectacle, kdotool is not packaged: see https://github.com/jinliu/kdotool)."
         warn "Ubuntu's ydotool is the old 0.1.8: the Type text and Press keys actions may need a newer ydotool (1.0+) and access to /dev/uinput."
     elif command -v dnf > /dev/null; then
-        run sudo dnf install -y git python3 python3-gobject libnotify xdg-utils \
+        # python3-evdev: a brand-new Python (Fedora 45 has 3.15) has no evdev wheel on PyPI yet, and pip would have to
+        # compile it, which needs a compiler and Python headers that a stock Fedora doesn't have.
+        run sudo dnf install -y git python3 python3-gobject python3-evdev libnotify xdg-utils \
             wl-clipboard ydotool playerctl wireplumber pulseaudio-utils
-        warn "Install your desktop's extras yourself if needed (Hyprland: swayosd grim slurp dunst; KDE: kdotool spectacle)."
+        warn "Install your desktop's extras yourself if needed (KDE: spectacle and kdotool; Hyprland is not in Fedora's own repos, it needs a COPR)."
     else
         warn "Unknown package manager: install git, Python 3 and python-gobject yourself."
     fi
@@ -244,16 +257,66 @@ fi
 
 # ---------------------------------------------------------------- 2. code
 bold "2/7  Code"
-# A fresh install or an update goes to the newest release, never to unfinished work on main (the same
-# promise the in-app updater makes). A copy with commits of its own is left where it is.
+# A fresh install or an update goes to the newest *signed* release, never to unfinished work on main (the same
+# promise the in-app updater makes). Nothing is trusted until the author's signature on it checks out: anyone who
+# gets control of the GitHub account can push a tag, but only the offline release key can sign one.
+# This is the same key and statement as numpadctl/release_key.py and updater.py (a test keeps the two equal).
+RELEASE_KEY="${NUMPAD_CONTROL_RELEASE_KEY:-YM2e0vgEBBJ7IBL7YBERWofJAwPBXEQnudhcUuqB060=}"
+RELEASES_URL="${NUMPAD_CONTROL_RELEASES:-https://github.com/youssefahmed2017/numpad-control/releases/download}"
+UNVERIFIED="${NUMPAD_CONTROL_UNVERIFIED:-0}"   # 1: skip the check (a fork with its own releases); never the default
+
+verify_release() {  # verify_release TAG: 0 only if release.sig for TAG is signed by RELEASE_KEY for this very commit
+    local tag="$1" commit tmp
+    command -v openssl > /dev/null || { warn "openssl isn't installed, so the signature of $tag can't be checked (install it and run this again)"; return 1; }
+    commit=$(git -C "$DIR" rev-parse --verify --quiet "refs/tags/$tag^{commit}") || return 1
+    tmp=$(mktemp -d) || return 1
+    if curl -fsSL -o "$tmp/release.sig" "$RELEASES_URL/$tag/release.sig" 2> /dev/null &&
+       python3 - "$tmp" "$tag" "$commit" "$RELEASE_KEY" << 'PY'
+import base64, json, re, subprocess, sys
+tmp, tag, commit, key = sys.argv[1:5]
+try:
+    document = json.loads(open(f"{tmp}/release.sig", "rb").read(8192))
+    statement = document["statement"]
+    signature = base64.b64decode(document["signature"], validate=True)
+    raw = base64.b64decode(key, validate=True)
+    if len(raw) != 32 or len(signature) != 64:
+        raise ValueError
+    open(f"{tmp}/key.der", "wb").write(bytes.fromhex("302a300506032b6570032100") + raw)   # Ed25519 public key, DER
+    open(f"{tmp}/statement", "wb").write(statement.encode())
+    open(f"{tmp}/signature", "wb").write(signature)
+    checked = subprocess.run(["openssl", "pkeyutl", "-verify", "-pubin", "-keyform", "DER", "-inkey", f"{tmp}/key.der",
+                              "-rawin", "-in", f"{tmp}/statement", "-sigfile", f"{tmp}/signature"],
+                             capture_output=True, timeout=30)
+    signed = json.loads(statement)
+    ok = (checked.returncode == 0 and signed.get("app") in ("numpad-pilot", "numpad-control")
+          and signed.get("tag") == tag and signed.get("commit") == commit
+          and re.fullmatch(r"[0-9a-f]{40}", commit))
+except Exception:
+    ok = False
+sys.exit(0 if ok else 1)
+PY
+    then rm -rf "$tmp"; return 0; fi
+    rm -rf "$tmp"; return 1
+}
+
 use_latest_release() {
-    if [ "$DRY_RUN" = 1 ]; then note "[dry-run] would move $DIR to the newest release"; return; fi
+    if [ "$DRY_RUN" = 1 ]; then note "[dry-run] would move $DIR to the newest signed release"; return; fi
     git -C "$DIR" fetch --quiet --tags origin || { warn "couldn't reach GitHub for the newest release"; return; }
-    local tag
-    tag=$(git -C "$DIR" tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1)
-    if [ -z "$tag" ]; then warn "no release published yet; staying on the latest work"; return; fi
+    local tag="" candidate tried=0
+    for candidate in $(git -C "$DIR" tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -10); do
+        tried=$((tried + 1))
+        if [ "$UNVERIFIED" = 1 ] || verify_release "$candidate"; then tag="$candidate"; break; fi
+        warn "$candidate is not signed with the NumpadControl release key: skipping it"
+    done
+    if [ -z "$tag" ]; then
+        if [ "$UNVERIFIED" = 1 ] && [ "$tried" = 0 ]; then warn "no release published yet; staying on the latest work"; return; fi
+        echo "No release of NumpadControl with a valid signature was found, so nothing was installed." >&2
+        echo "  (If this is a surprise, the GitHub account may have been tampered with: see numpad.ahmedabdou.net/code-signing.html)" >&2
+        exit 1
+    fi
+    [ "$UNVERIFIED" = 1 ] && warn "NUMPAD_CONTROL_UNVERIFIED=1: the signature of $tag was NOT checked"
     if git -C "$DIR" merge-base --is-ancestor HEAD origin/main; then
-        git -C "$DIR" checkout -q -B main "$tag" && note "using release $tag"
+        git -C "$DIR" checkout -q -B main "$tag" && note "using release $tag (signature checked)"
     else
         warn "$DIR has commits of its own; not moving it to $tag"
     fi
@@ -279,7 +342,16 @@ fi
 bold "3/7  Python environment"
 # --system-site-packages: GTK's Python bindings come from the system packages.
 [ -x "$DIR/.venv/bin/python" ] || run python3 -m venv --system-site-packages "$DIR/.venv"
-run "$DIR/.venv/bin/pip" install --quiet --upgrade -r "$DIR/requirements.txt"
+# pip would replace a system python-evdev with the newest PyPI release, and compile it when there is no wheel for this
+# Python (it fails on a fresh Fedora). When the system copy is new enough (requirements.txt asks for >= 1.7), keep it.
+req="$DIR/requirements.txt"
+if [ "$DRY_RUN" = 0 ] && "$DIR/.venv/bin/python" -c 'import sys; from importlib.metadata import version; sys.exit(tuple(int(x) for x in version("evdev").split(".")[:2]) < (1, 7))' 2> /dev/null; then
+    req=$(mktemp)
+    grep -v '^evdev' "$DIR/requirements.txt" > "$req"
+    note "using the system's python-evdev"
+fi
+run "$DIR/.venv/bin/pip" install --quiet --upgrade -r "$req"
+[ "$req" = "$DIR/requirements.txt" ] || rm -f "$req"
 if [ "$DRY_RUN" = 0 ]; then
     "$DIR/.venv/bin/python" -c 'import PySide6.QtWidgets' \
         || { echo "Qt for Python (PySide6) didn't install - see the messages above." >&2; exit 1; }
