@@ -9,6 +9,7 @@ PackageName: NumpadControl
 PackageUrl: https://numpad.ahmedabdou.net/
 License: GPL-3.0
 LicenseUrl: https://github.com/youssefahmed2017/numpad-control/blob/main/LICENSE
+PrivacyUrl: https://youssefahmed2017.github.io/numpad-control/privacy.html
 ShortDescription: Turn a cheap USB numpad into a control deck for OBS, apps, media and macros.
 Description: NumpadControl turns any cheap USB numpad into a macro pad. Each key can open apps and websites, control OBS, media and volume, manage windows, type text or run multi-step macros, while your main keyboard keeps typing. No driver, free and open source.
 Moniker: numpadcontrol

@@ -31,6 +31,7 @@ what is planned is in [ROADMAP.md](ROADMAP.md). Dates are the day the release wa
   file's own `Exec=` line, whichever the system has. The app picker in Settings reads the `.desktop` files when Gio is
   missing, instead of showing an empty list. KDE's do-not-disturb, which really does need the bindings, now says so.
 - Debian 13: launching an app failed because `get_filename()` wants the object passed in (pygobject 3.50 with GLib 2.84).
+- The winget manifest template now has the privacy policy's address (`PrivacyUrl`), which winget's reviewers ask for.
 
 ### Removed
 - **The AUR package.** Releases no longer publish `numpad-control` to the AUR. There is no Arch package; install with
