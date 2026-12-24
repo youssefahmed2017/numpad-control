@@ -3,6 +3,7 @@ holds only Settings and Save."""
 
 import os
 import unittest
+from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -121,6 +122,27 @@ class TopBarTest(unittest.TestCase):
         self.assertFalse(w.save_button.is_collapsed())
         self.assertEqual(w.save_button.text(), "Save")
         self.assertGreater(w.save_button.width(), buttons.FAB_HEIGHT)
+
+    def test_a_long_numpad_name_the_hint_and_unsaved_changes_never_hold_the_window_open(self):
+        from tests.test_qt_window import QtWindowTest
+        case = QtWindowTest("test_choose_action_edit_and_save")
+        case.setUp()
+        self.addCleanup(case.tmp.cleanup)
+        w = case.w
+        w.show()
+        with mock.patch.object(w, "following_keys", return_value=True):
+            w.update_status({"running": True, "connected": True, "devices": ["SIGMACHIP USB Keyboard"]})
+            w.resize(1700, 700)
+            settle()
+            self.assertEqual(w.keys_chip.text(), w.KEYS_HINTS[0])
+            self.assertTrue(w.keys_chip.isVisible())
+            w.mark_dirty()
+            for width in (1280, 1120):
+                w.resize(width, 700)
+                settle()
+                self.assertEqual(w.width(), width, "the window takes the width it is given")
+                self.assertLessEqual(w.appbar.layout().minimumSize().width(), w.appbar.width(), "nothing is cut off")
+            self.assertTrue(w.keys_chip.isHidden() and w.save_button.is_collapsed())
 
 
 if __name__ == "__main__":

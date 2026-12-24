@@ -96,18 +96,18 @@ class TopBarHintTest(unittest.TestCase):
     def test_the_hint_shows_only_while_keys_select_here(self):
         w = self.window()
         with mock.patch.object(w, "following_keys", return_value=True):
-            w.refresh_keys_chip()
+            w.fit_appbar()
             self.assertTrue(w.keys_chip.isVisibleTo(w))
             w.learn.blockSignals(True)          # (without the service connection that Learn mode needs to switch on)
             w.learn.setChecked(True)            # Learn mode has its own switch and says so itself
             w.learn.blockSignals(False)
-            w.refresh_keys_chip()
+            w.fit_appbar()
             self.assertFalse(w.keys_chip.isVisibleTo(w))
         w.learn.blockSignals(True)
         w.learn.setChecked(False)
         w.learn.blockSignals(False)
         with mock.patch.object(w, "following_keys", return_value=False):
-            w.refresh_keys_chip()
+            w.fit_appbar()
             self.assertFalse(w.keys_chip.isVisibleTo(w))
 
     def test_clicking_it_makes_keys_run_at_once(self):

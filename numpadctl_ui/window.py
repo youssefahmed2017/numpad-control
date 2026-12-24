@@ -16,7 +16,7 @@ from numpadctl.platform import IS_WINDOWS
 from .checkbox import Switch
 from . import action_icons, dialogs, effects, icons, motion, sticker_image, theme, tokens, tools, welcome
 from .snackbar import Snackbar
-from .buttons import ComboBox, Fab, Menu, PushButton, SmoothScrollArea, SpinBox, ToolButton, _Morph
+from .buttons import FAB_HEIGHT, ComboBox, Fab, Menu, PushButton, SmoothScrollArea, SpinBox, ToolButton, _Morph
 from .picker import ActionPicker
 from .widgets import Dispatcher, add_param_widgets, card, label
 
@@ -230,7 +230,7 @@ class MainWindow(QMainWindow):
     def __init__(self, keep_running=False):
         super().__init__()
         self.setWindowTitle("NumpadControl")
-        self.resize(1120, 760)
+        self.resize(1280, 760)   # room for the top bar's hint next to a numpad's name
         self.keep_running = keep_running  # closing only hides the window
         self.dispatch = Dispatcher()
         self.first_run = not config.CONFIG_PATH.exists()  # a new install gets the welcome
@@ -279,6 +279,7 @@ class MainWindow(QMainWindow):
         self.select("1")
         self._refresh_undo_buttons()
         self.link = ui_common.ServiceLink(self.on_service_message, self.dispatch)
+        self.fit_appbar()   # before the window is first shown, so it opens able to shrink
 
     # ---------------------------------------------------------------- layout
     def _build_header(self):
@@ -292,7 +293,7 @@ class MainWindow(QMainWindow):
         self.status = label("Connecting…", "dim")
         self.status.setContentsMargins(10, 4, 10, 4)  # the chip's padding (a stylesheet padding doesn't size a label)
         row.addWidget(self.status)
-        self.keys_chip = ToolButton(text="Keys select here: press twice to run")
+        self.keys_chip = ToolButton(text=self.KEYS_HINTS[0])
         self.keys_chip.setToolTip("While this window is in front, a numpad key selects its key here. Press the same key again "
                                   "to run it. Click to make keys run at once instead.")
         self.keys_chip.clicked.connect(self.run_keys_instead)
@@ -706,6 +707,7 @@ class MainWindow(QMainWindow):
     def mark_dirty(self):
         self.dirty = True
         self.dirty_label.setText("Unsaved changes")
+        self.fit_appbar()
 
     def begin_key_edit(self):
         """Remember the key setup before this edit. Only the last key change can be undone."""
@@ -762,6 +764,7 @@ class MainWindow(QMainWindow):
             if self.cfg == self._saved_cfg:
                 self.dirty = False
                 self.dirty_label.setText("")
+                self.fit_appbar()
             else:
                 self.mark_dirty()
         finally:
@@ -1450,7 +1453,7 @@ class MainWindow(QMainWindow):
             self.say_given_back(self.last_status.get("extra", {}), message.get("extra", {}))
             self.last_status = message
             self.update_status(message)
-            self.refresh_keys_chip()
+            self.fit_appbar()
             self.refresh_devices()
             if self.tour:
                 self.tour.refresh_status()
@@ -1508,10 +1511,33 @@ class MainWindow(QMainWindow):
         """True while the window is in front and pressed keys select instead of act."""
         return self.follow.isChecked() and self.isActiveWindow() and self.link.connected
 
-    def refresh_keys_chip(self):
-        """The hint in the top bar while a pressed numpad key selects its key here instead of running (a quick second press
-        runs it): from outside, that looks like a numpad that does nothing."""
-        self.keys_chip.setVisible(bool(self.following_keys()) and not self.learn.isChecked() and self.width() >= self.NARROW)
+    KEYS_HINTS = ("Keys select here: press twice to run", "Keys select here")   # the longest that fits is shown
+
+    def fit_appbar(self):
+        """Make the top bar fit the window: the hint gets shorter, then goes, then the FABs shrink to icons. Measured, not
+        a fixed width, because the numpad's name, "Unsaved changes" and the text size all change what fits.
+
+        The hint shows while a pressed numpad key selects its key here instead of running (a quick second press runs it):
+        from outside, that looks like a numpad that does nothing."""
+        row, chip, fabs = self.appbar.layout(), self.keys_chip, (self.settings_button, self.save_button)
+        margins = self.centralWidget().layout().contentsMargins()
+        room = self.width() - margins.left() - margins.right()
+        labelled = {fab: fab.extended_width() for fab in fabs}
+        full = row.minimumSize().width() + sum(width - (fab.minimumWidth() or width) for fab, width in labelled.items())
+        if not chip.isHidden():
+            full -= chip.minimumSizeHint().width() + row.spacing()
+        # The bar may shrink to its icon-only size: without this its labels would hold the window open.
+        self.appbar.setMinimumWidth(full - sum(width - FAB_HEIGHT for width in labelled.values()))
+        for fab in fabs:
+            fab.set_collapsed(room < full)
+        show = False
+        if self.following_keys() and not self.learn.isChecked():
+            for hint in self.KEYS_HINTS:
+                chip.setText(hint)
+                show = full + row.spacing() + chip.minimumSizeHint().width() <= room
+                if show:
+                    break
+        chip.setVisible(show)
 
     def run_keys_instead(self):
         self.follow.setChecked(False)
@@ -1519,7 +1545,7 @@ class MainWindow(QMainWindow):
 
     def sync_capture(self):
         """Keep the service in step: in Learn mode, or while this window is in front, keys report but don't run."""
-        self.refresh_keys_chip()
+        self.fit_appbar()
         learn = self.learn.isChecked()
         self.link.send({"cmd": "capture", "on": learn or self.following_keys() or bool(self.tour and self.tour.wants_capture()),
                         "learn": learn})
@@ -1566,16 +1592,11 @@ class MainWindow(QMainWindow):
         QApplication.clipboard().setText("\n".join(lines))
         self.toast(f"Copied the last {len(lines)} lines of the log")
 
-    NARROW = 900   # below this width the top bar's FABs shrink to icons, like Gmail's collapsed sidebar
-
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.snackbar.reposition()
         if hasattr(self, "save_button"):
-            self.refresh_keys_chip()
-            narrow = self.width() < self.NARROW
-            for fab in (self.settings_button, self.save_button):
-                fab.set_collapsed(narrow)
+            self.fit_appbar()
 
     def show_problems(self, problems, ok_message):
         if problems:
@@ -1618,6 +1639,7 @@ class MainWindow(QMainWindow):
         self._saved_cfg = copy.deepcopy(self.cfg)
         self.dirty = False
         self.dirty_label.setText("")
+        self.fit_appbar()
         self.toast("Saved. The service picks it up automatically.")
         return True
 
@@ -1628,6 +1650,7 @@ class MainWindow(QMainWindow):
         self._refresh_undo_buttons()
         self.dirty = False
         self.dirty_label.setText("")
+        self.fit_appbar()
         self.refresh_profiles()
         self.refresh_layer_switch()
         self.refresh_devices()

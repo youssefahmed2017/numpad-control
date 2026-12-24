@@ -31,6 +31,9 @@ what is planned is in [ROADMAP.md](ROADMAP.md). Dates are the day the release wa
   file's own `Exec=` line, whichever the system has. The app picker in Settings reads the `.desktop` files when Gio is
   missing, instead of showing an empty list. KDE's do-not-disturb, which really does need the bindings, now says so.
 - Debian 13: launching an app failed because `get_filename()` wants the object passed in (pygobject 3.50 with GLib 2.84).
+- **The settings window can be made narrow again.** Undo and Redo, a long numpad name and the "Keys select here" hint held it
+  open (up to about 1500 px), so Settings and Save never shrank to icons. The top bar now measures what fits: the hint gets
+  shorter, then hides, then the two buttons become icons. The window opens at 1280 px wide (it was 1120).
 - The winget manifest template now has the privacy policy's address (`PrivacyUrl`), which winget's reviewers ask for.
 
 ### Removed
