@@ -29,6 +29,30 @@ class ConfigTest(unittest.TestCase):
         self.assertFalse(config.profile_matches(p, "obs"))
         self.assertFalse(config.profile_matches(p, ""))
 
+    def load_text(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            path.write_text(text)
+            with mock.patch.object(config, "CONFIG_PATH", path):
+                try:
+                    return config.load()
+                finally:
+                    self.assertEqual(path.read_text(), text, "the file is never touched")
+
+    def test_a_typo_is_reported_with_its_line(self):
+        with self.assertRaisesRegex(config.ConfigError, r"config\.json, line 3, column 3: "):
+            self.load_text('{\n  "grab": true\n  "feedback": true\n}\n')
+
+    def test_valid_json_of_the_wrong_shape_is_reported_too(self):
+        for text in ("[]", "3", '{"profiles": [7]}'):
+            with self.subTest(text), self.assertRaises(config.ConfigError):
+                self.load_text(text)
+
+    def test_idle_settings_do_nothing(self):
+        cfg = config.idle()
+        self.assertEqual((cfg["grab"], cfg["updates"], cfg["layer_key"]), (False, "off", None))
+        self.assertEqual(config.resolve(cfg, "1", False, ""), {})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -58,12 +58,7 @@ KEEP = {".venv", ".git"}  # never replaced by a zip update
 NO_WINDOW = 0x08000000 if IS_WINDOWS else 0
 
 
-PACKAGED_MARKER = ".packaged"  # put there by a distro package (AUR): its package manager does the updating
 INSTALLER_MARKER = ".installer"  # put there by NumpadControl-Setup.exe: updates run the newer Setup, not this code
-
-
-def packaged(root=ROOT):
-    return (root / PACKAGED_MARKER).exists()
 
 
 def installer_install(root=ROOT):
@@ -280,8 +275,6 @@ def install(tag, root=ROOT):
     otherwise None."""
     if not parse(tag):
         raise UpdateError(f"not a release tag: {tag}")
-    if packaged(root):
-        raise UpdateError("NumpadControl was installed by your package manager: update it with that (for example yay -Syu)")
     log.info("updating to %s", tag)
     try:
         blob = _download(SIGNATURE_URL.format(tag=tag), MAX_SIGNATURE_BYTES, timeout=30)

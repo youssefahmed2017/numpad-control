@@ -42,8 +42,8 @@ Each step falls back to the next, so a crash can't go unnoticed:
   you click Yes, and you see it first" promise matters more than collecting more data.
 - **Phase 0 (section 8):** crash reports are needed to support hundreds of different numpad
   models. Reports arrive as GitHub issues, where they can be answered, without a server.
-- **Later, with the backend (section 11):** reports can go to the open backend instead of
-  GitHub, still only after Yes, still showing exactly what is sent.
+- **Since then:** reports go to the website's own API (`api/`) instead of GitHub, still
+  only after Yes, still showing exactly what is sent.
 
 ## 12.4 Changes to the plan
 

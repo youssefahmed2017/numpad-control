@@ -112,6 +112,19 @@ test("a typed report is saved, and the contact line is kept private", async () =
   assert.equal(list.status, 200);
 });
 
+test("address hashes are dropped after a day: with every report, and on a page view when nobody reports anything", async () => {
+  const drops = (sql) => [/^DELETE FROM crash_rate WHERE t < now\(\) - interval '1 day'/, /^UPDATE attachments SET h = '' .*created < now\(\) - interval '1 day'/]
+    .map((wanted) => sql.calls.filter((c) => wanted.test(c.text)).length);
+  const viewed = fakeSql();
+  await handleIssues(new Request("https://x/api/issues"), viewed);
+  assert.deepEqual(drops(viewed), [1, 1]);
+  for (const report of [(sql) => handleReport(send(typed()), sql, {}), (sql) => handleCrash(post(good()), sql, {})]) {   // (tables are ready by now)
+    const sql = fakeSql();
+    assert.equal((await report(sql)).status, 201);
+    assert.deepEqual(drops(sql), [1, 1]);
+  }
+});
+
 test("bots (hidden field filled, or sent in under 2.5 s) get a cheerful ok and nothing is saved", async () => {
   for (const over of [{ website: "http://spam" }, { elapsed: 100 }, { elapsed: undefined }]) {
     const sql = fakeSql();
@@ -185,7 +198,7 @@ test("a report the maintainer settled can't be reopened by its owner", async () 
   for (const status of ["fixed", "wontfix", "duplicate", "hidden"]) {
     const sql = ownerSql({ status, manage_hash: hashToken("k") });
     assert.equal((await handleReportStatus(ownerReq({ id: 1, token: "k", status: "open" }), sql)).status, 409);
-    assert.ok(!sql.calls.some((c) => c.text.startsWith("UPDATE")));
+    assert.ok(!sql.calls.some((c) => c.text.startsWith("UPDATE feedback")));
   }
 });
 

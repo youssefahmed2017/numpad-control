@@ -10,7 +10,9 @@ Part of the [NumpadControl docs](../README.md).
   (M3 Expressive), as `Tween` and `Spring`; every animation takes its feel from here
 - `numpadctl_ui/snackbar.py`: the Material 3 snackbar that confirms what you did (arrives with emphasized-decelerate, 4 px
   corners, inverse surface); `MainWindow.toast()` shows one
-- `numpadctl_ui/hud.py`: the key map overlay, a separate small process the service starts (`Daemon.manage_hud`)
+- `numpadctl_ui/hud.py`: the key map overlay, a separate small process; `numpadctl/overlay.py` starts, restarts and stops it
+- `numpadctl_ui/window.py`: the settings window itself (`MainWindow`); `profiles.py` (profiles, sets, templates, import and export) and
+  `undo.py` are parts of it in their own files
 - `numpadctl/devices.py`: finds the keyboards that can be added as extra pads, and installs the udev rule that lets you read one (Linux)
 - `numpadctl/actions.py`: every action, plus macros and modes logic
 - `numpadctl_ui/`: the settings window and its dialogs (Qt for Python, Material 3 look;

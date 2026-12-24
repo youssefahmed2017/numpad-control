@@ -4,6 +4,7 @@ Linux: XDG folders (~/.config, ~/.local/state, $XDG_RUNTIME_DIR).
 Windows: %APPDATA% for settings, %LOCALAPPDATA% for state and runtime files.
 """
 
+import json
 import os
 from contextlib import contextmanager
 from pathlib import Path
@@ -30,6 +31,22 @@ def runtime_dir():
     if IS_WINDOWS:
         return Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / APP / "run"
     return Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+
+
+def read_state(path):
+    """The object in a small state file ({} when there is none yet, or it is damaged)."""
+    try:
+        data = json.loads(Path(path).read_text())
+        return data if isinstance(data, dict) else {}
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def write_state(path, data):
+    """Replaces the file in one step, so nobody ever reads half of it. Call it inside file_lock."""
+    tmp = Path(path).with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2))
+    os.replace(tmp, path)
 
 
 @contextmanager

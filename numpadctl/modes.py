@@ -6,9 +6,6 @@ the state survives restarts. A lock keeps two key presses at once from
 overwriting each other.
 """
 
-import json
-import os
-
 from .platform import paths
 
 STATE_DIR = paths.state_dir()
@@ -19,25 +16,9 @@ def _locked():
     return paths.file_lock(STATE_DIR / "modes.lock")
 
 
-def _read():
-    try:
-        with open(STATE_PATH) as f:
-            data = json.load(f)
-        return data if isinstance(data, dict) else {}
-    except (FileNotFoundError, ValueError):
-        return {}
-
-
-def _write(state):
-    tmp = STATE_PATH.with_suffix(".tmp")
-    with open(tmp, "w") as f:
-        json.dump(state, f, indent=2)
-    os.replace(tmp, STATE_PATH)
-
-
 def states():
     with _locked():
-        return _read()
+        return paths.read_state(STATE_PATH)
 
 
 def is_on(name):
@@ -46,15 +27,15 @@ def is_on(name):
 
 def set_mode(name, on):
     with _locked():
-        state = _read()
+        state = paths.read_state(STATE_PATH)
         state[name] = bool(on)
-        _write(state)
+        paths.write_state(STATE_PATH, state)
     return bool(on)
 
 
 def toggle(name):
     with _locked():
-        state = _read()
+        state = paths.read_state(STATE_PATH)
         state[name] = not state.get(name, False)
-        _write(state)
+        paths.write_state(STATE_PATH, state)
         return state[name]

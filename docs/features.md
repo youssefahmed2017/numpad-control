@@ -16,7 +16,7 @@ Part of the [NumpadControl docs](../README.md).
 - **Undo the last key change.** Undo and Redo sit in the top bar, and Ctrl+Z undoes while
   Ctrl+Y or Ctrl+Shift+Z redoes. This covers a key's action, its settings, turbo, stickers
   and extra keys. Only the last change is kept. Creating, editing or deleting a profile is
-  not undone this way.
+  not undone this way, and deleting a profile or switching sets clears Undo.
 - **More on a key.** Hold, Double tap, turbo, rapid-fire and the sticker sit under **More**.
   The Press action and its settings stay in view. More starts closed, even when the key
   already uses one of those.
@@ -37,7 +37,7 @@ Part of the [NumpadControl docs](../README.md).
   The `000` key (which sends three 0s in a burst) is detected as its own key.
 - The **settings window**, or you in a text editor, edits
   `~/.config/numpad-control/config.json`. The service reloads it automatically after
-  Save.
+  Save. With a typo in it, the service keeps the last settings that worked and tells you the line.
 - The service fetches the desktop's display variables on every key press, so
   apps open correctly even if it started before the desktop at boot, and it
   switches between the Hyprland, KDE and X11 tools when you log out of one desktop and
@@ -263,7 +263,8 @@ keyboard in the window also removes the actions set on its keys.
   works well) and press it to swap; the name pops up as a confirmation. One active set
   covers every pad and extra keyboard, and the choice is remembered across restarts.
   Settings files from before sets work as they were: your profiles become one set called
-  "Default". *Tools ▾ → Profile sets…* switches, adds, renames and deletes sets in the window.
+  "Default". *Tools ▾ → Profile sets…* switches, adds, renames and deletes sets in the window
+  (a set you just added or renamed starts working when you save).
   In `config.json` they are the `sets` list (`"sets": [{"name": "Coding",
   "profiles": [...]}]`); which one is active is saved next to the modes state.
 - **Key map overlay (the "Ghost HUD").** Press **Layer + Enter** and a see-through copy of your numpad

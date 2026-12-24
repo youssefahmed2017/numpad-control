@@ -4,7 +4,7 @@
 import { neon } from "@neondatabase/serverless";
 import {
   ATTACHMENT_NAME, MAX_DAILY_BYTES, MAX_FILE, MAX_FILES_PER_REPORT, MAX_PENDING, MAX_STORED_BYTES, addressHash, clientAddress,
-  ensureTables, hashToken, isAdmin, json, newAttachmentName, sameSecret, sniff,
+  ensureTables, forgetOldHashes, hashToken, isAdmin, json, newAttachmentName, sameSecret, sniff,
 } from "./_lib.js";
 
 const SERVE_HEADERS = {
@@ -53,6 +53,7 @@ export async function handleUpload(request, sql, env) {
   const name = newAttachmentName(kind.ext);
   await sql`INSERT INTO attachments (report_id, name, mime, size, data, h)
             VALUES (${id}, ${name}, ${kind.mime}, ${bytes.length}, decode(${Buffer.from(bytes).toString("base64")}, 'base64'), ${who})`;
+  await forgetOldHashes(sql);
   return json({ ok: true, name, pending: true }, 201);
 }
 

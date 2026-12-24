@@ -35,6 +35,9 @@ Part of the [NumpadControl docs](../README.md).
   the same key again within 1.5 seconds runs it. A hint in the top bar says so, and clicking it turns the selecting off.
   In Learn mode keys are only added, never run (`Learn mode is on in the settings window`), and while paused they are
   not run either (`NumpadControl is paused`).
+- **"Settings file has a mistake"?** Someone edited `config.json` by hand and left a typo. The message names the line; fix it
+  (often a comma too many or too few) and the service picks the file up by itself. Until then it keeps the last settings that
+  worked, or, if it only just started, does nothing and lets the numpad type as usual.
 - **The numpad does nothing at all?** Raise the log to debug: `NUMPADCTL_LOG=debug` in the service's environment
   (`systemctl --user edit numpad-control`, then `[Service]` and `Environment=NUMPADCTL_LOG=debug`), or
   `"log_level": "debug"` in `config.json`. Every raw key event is then logged (`raw: key 7 down`). If those lines appear

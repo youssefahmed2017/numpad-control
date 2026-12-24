@@ -42,7 +42,10 @@ def main():
         # For install-usb-fix.sh: which USB port the configured numpad is on.
         from pathlib import Path
         from . import config
-        device = config.load()["device"]
+        try:
+            device = config.load()["device"]
+        except config.ConfigError as e:
+            sys.exit(str(e))
         print(f"VENDOR={device['vendor']}\nPRODUCT={device['product']}")
         for dev in Path("/sys/bus/usb/devices").iterdir():
             try:

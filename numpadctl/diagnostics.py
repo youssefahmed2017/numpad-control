@@ -43,10 +43,10 @@ def binding_problems(cfg):
     return found
 
 
-def devices():
+def devices(cfg):
     """Lines about the keyboards the system shows, with the configured numpad marked."""
     from .platform import numpad_input
-    device = config.load()["device"]
+    device = cfg["device"]
     want = device["vendor"].lower(), device["product"].lower()
     try:
         rows = numpad_input.list_devices()
@@ -87,7 +87,7 @@ def collect(cfg, status):
                               else "running, numpad NOT connected"))
     out.append(f"Configured numpad: {device.get('vendor', '?')}:{device.get('product', '?')} "
                f"(keys {'grabbed' if cfg.get('grab') else 'also type'})")
-    out += ["", "Keyboards the system sees (→ = the configured numpad):", *devices()]
+    out += ["", "Keyboards the system sees (→ = the configured numpad):", *devices(cfg)]
     usb = usb_errors()
     if usb and usb[1]:
         out += ["", f"USB: the kernel failed {usb[1]} times to set up a device this boot (cable, port or hardware?):",

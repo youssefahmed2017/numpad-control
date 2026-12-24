@@ -69,6 +69,13 @@ export function addressHash(address, env, day = new Date().toISOString().slice(0
   return createHash("sha256").update(`${env.RATE_SALT || ""}|${day}|${address}`).digest("hex").slice(0, 32);
 }
 
+/** Drops address hashes older than a day, as the privacy page promises (pictures stay, without the hash). Runs with every
+ * report and upload, and the first time any instance touches the database, so a page view cleans up in quiet weeks too. */
+export async function forgetOldHashes(sql) {
+  await sql`DELETE FROM crash_rate WHERE t < now() - interval '1 day'`;
+  await sql`UPDATE attachments SET h = '' WHERE h <> '' AND created < now() - interval '1 day'`;
+}
+
 let ready;
 /** Creates the tables the first time (every instance, once). */
 export async function ensureTables(sql) {
@@ -91,6 +98,7 @@ export async function ensureTables(sql) {
     await sql`CREATE INDEX IF NOT EXISTS attachments_report ON attachments (report_id)`;
     await sql`CREATE INDEX IF NOT EXISTS crash_rate_h ON crash_rate (h, t)`;
     await sql`CREATE INDEX IF NOT EXISTS crash_reports_sig ON crash_reports (signature)`;
+    await forgetOldHashes(sql);
   })().catch((error) => { ready = undefined; throw error; });
   return ready;
 }

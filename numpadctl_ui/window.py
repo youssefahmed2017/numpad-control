@@ -1,7 +1,6 @@
 """The settings window: the numpad on the left, the selected key's editor on the right."""
 
 import copy
-from pathlib import Path
 
 from PySide6.QtCore import QEvent, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QKeySequence, QLinearGradient, QPainter, QPen, QShortcut
@@ -9,15 +8,16 @@ from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
     QPushButton, QSizePolicy, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
-import numpadctl
-from numpadctl import (actions, config, devices, keys, logs, presets, profile_io, profile_sets, sticker_packs,
-                       stickers, templates, ui_common)
+from numpadctl import (actions, config, devices, keys, logs, profile_sets, sticker_packs,
+                       stickers, ui_common)
 from numpadctl.platform import IS_WINDOWS
 from .checkbox import Switch
 from . import action_icons, dialogs, effects, icons, motion, sticker_image, theme, tokens, tools, welcome
 from .snackbar import Snackbar
 from .buttons import FAB_HEIGHT, ComboBox, Fab, Menu, PushButton, SmoothScrollArea, SpinBox, ToolButton, _Morph
 from .picker import ActionPicker
+from .profiles import ProfilesMixin
+from .undo import UndoMixin
 from .widgets import Dispatcher, add_param_widgets, card, label
 
 FLASH_MS = 250
@@ -226,7 +226,7 @@ class KeyButton(_Morph, QPushButton):
                                                            record=c["error"], pack=pack))
 
 
-class MainWindow(QMainWindow):
+class MainWindow(ProfilesMixin, UndoMixin, QMainWindow):
     def __init__(self, keep_running=False):
         super().__init__()
         self.setWindowTitle("NumpadControl")
@@ -239,8 +239,6 @@ class MainWindow(QMainWindow):
         self.profile_index, self.layer, self.selected = 0, False, None
         self.device = ""  # the id of the keyboard shown on the left ("" is the numpad)
         self.dirty = False
-        self._undo = self._redo = None
-        self._replaying = False
         self._saved_cfg = copy.deepcopy(self.cfg)
         self.on_detected = None
         self.last_status = {"running": False}
@@ -709,86 +707,6 @@ class MainWindow(QMainWindow):
         self.dirty_label.setText("Unsaved changes")
         self.fit_appbar()
 
-    def begin_key_edit(self):
-        """Remember the key setup before this edit. Only the last key change can be undone."""
-        if self._replaying or getattr(self, "_building_editor", False):
-            return
-        self._undo = self._capture_keys()
-        self._redo = None
-        self._refresh_undo_buttons()
-
-    def _capture_keys(self):
-        return copy.deepcopy({
-            "profiles": [{"bindings": p.get("bindings", {}), "layer_bindings": p.get("layer_bindings", {}),
-                          "stickers": p["stickers"] if "stickers" in p else None} for p in self.cfg["profiles"]],
-            "extra_keys": self.cfg["extra_keys"] if "extra_keys" in self.cfg else None,
-            "device_extras": {d["id"]: d["extra_keys"] if "extra_keys" in d else None for d in self.cfg.get("devices", [])},
-            "layer_key": self.cfg.get("layer_key"),
-            "selected": self.selected,
-            "profile_index": self.profile_index,
-            "layer": self.layer,
-        })
-
-    def _restore_keys(self, state):
-        self._replaying = True
-        try:
-            for profile, snap in zip(self.cfg["profiles"], state["profiles"]):
-                profile["bindings"] = copy.deepcopy(snap["bindings"])
-                profile["layer_bindings"] = copy.deepcopy(snap["layer_bindings"])
-                if snap["stickers"] is None:
-                    profile.pop("stickers", None)
-                else:
-                    profile["stickers"] = copy.deepcopy(snap["stickers"])
-            if state["extra_keys"] is None:
-                self.cfg.pop("extra_keys", None)
-            else:
-                self.cfg["extra_keys"] = copy.deepcopy(state["extra_keys"])
-            for device in self.cfg.get("devices", []):
-                extras = state["device_extras"].get(device["id"])
-                if device["id"] not in state["device_extras"]:
-                    continue
-                if extras is None:
-                    device.pop("extra_keys", None)
-                else:
-                    device["extra_keys"] = copy.deepcopy(extras)
-            self.cfg["layer_key"] = state["layer_key"]
-            self.profile_index = min(state["profile_index"], len(self.cfg["profiles"]) - 1)
-            self.rebuild_extras()
-            self.rebuild_device_extras()
-            self.refresh_profiles()
-            self.refresh_layer_switch()
-            self.layer_group.button(1 if state["layer"] else 0).setChecked(True)
-            key = state["selected"] if state["selected"] in self.key_buttons else self.default_key()
-            self.selected = None
-            self.select(key)
-            if self.cfg == self._saved_cfg:
-                self.dirty = False
-                self.dirty_label.setText("")
-                self.fit_appbar()
-            else:
-                self.mark_dirty()
-        finally:
-            self._replaying = False
-        self._refresh_undo_buttons()
-
-    def undo(self):
-        if not self._undo:
-            return
-        self._redo = self._capture_keys()
-        state, self._undo = self._undo, None
-        self._restore_keys(state)
-
-    def redo(self):
-        if not self._redo:
-            return
-        self._undo = self._capture_keys()
-        state, self._redo = self._redo, None
-        self._restore_keys(state)
-
-    def _refresh_undo_buttons(self):
-        self.undo_button.setEnabled(bool(self._undo))
-        self.redo_button.setEnabled(bool(self._redo))
-
     # ---------------------------------------------------------------- the numpad
     def refresh_pad(self, only=None):
         """Update the keys' look and labels: all of them, or just `only` (typing changes one key)."""
@@ -1101,288 +1019,6 @@ class MainWindow(QMainWindow):
         self.mark_dirty()
         self.refresh_pad(only=self.selected)
 
-    # ---------------------------------------------------------------- profiles & layer
-    def refresh_profiles(self):
-        self.profile_combo.blockSignals(True)  # a new list isn't the user switching profiles
-        self.profile_combo.clear()
-        self.profile_combo.addItems([p["name"] for p in self.cfg["profiles"]])
-        self.profile_index = min(self.profile_index, len(self.cfg["profiles"]) - 1)
-        self.profile_combo.setCurrentIndex(self.profile_index)
-        self.profile_combo.blockSignals(False)
-        sets = self.cfg.get("sets") or []
-        active = self.cfg.get("active_set", "")
-        self.profile_heading.setText(f"Profile · {active}" if len(sets) > 1 and active else "Profile")
-
-    def on_profile_changed(self, index):
-        if index >= 0 and index != self.profile_index:
-            self.profile_index = index
-            self.refresh_pad()
-            self.build_editor()
-
-    def refresh_layer_switch(self):
-        has_layer = bool(self.cfg.get("layer_key"))
-        self.layer_frame.setVisible(has_layer)
-        if not has_layer and self.layer:
-            self.layer_group.button(0).setChecked(True)
-
-    def on_layer_changed(self, layer):
-        self.layer = layer
-        self.refresh_pad()
-        self.build_editor()
-
-    def profile_dialog(self, index, copy_from=None):
-        if index == 0:
-            self.toast("The Default profile always applies and can't be edited.")
-            return
-        result = dialogs.ProfileDialog.ask(self, self.cfg["profiles"], index, copy_from)
-        if result is None:
-            return
-        name, classes = result
-        if index:
-            self.profile.update(name=name, match=classes)
-        else:
-            copied = self.cfg["profiles"][copy_from] if copy_from is not None else {}
-            self.cfg["profiles"].append({"name": name, "match": classes,
-                                         "bindings": copy.deepcopy(copied.get("bindings", {})),
-                                         "layer_bindings": copy.deepcopy(copied.get("layer_bindings", {})),
-                                         "stickers": dict(copied.get("stickers", {}))})
-            self.profile_index = len(self.cfg["profiles"]) - 1
-            if not classes:
-                self.toast("It won't apply until you add a window class (Edit profile…)")
-        self.mark_dirty()
-        self.refresh_profiles()
-        self.refresh_pad()
-        self.build_editor()
-
-    def new_template(self):
-        from .template_editor import TemplateEditor
-        TemplateEditor(self, self).exec()
-
-    def manage_templates(self):
-        dialogs.TemplateListDialog(self).exec()
-
-    def open_profile_sets(self):
-        dialogs.ProfileSetsDialog(self).exec()
-
-    def _set_name_taken(self, name, skip=None):
-        wanted = name.strip().lower()
-        return any(item["name"].lower() == wanted and item["name"] != skip
-                   for item in self.cfg.get("sets") or [])
-
-    def _sync_profiles_into_set(self):
-        mine = profile_sets.pick(self.cfg.setdefault("sets", []), self.cfg.get("active_set"))
-        mine["profiles"] = self.cfg["profiles"]
-
-    def show_profile_set(self, name):
-        """Show `name` on the pad. Unsaved key edits stay in the set they belong to."""
-        self._sync_profiles_into_set()
-        active = profile_sets.pick(self.cfg.get("sets") or [], name)
-        if active["name"] == self.cfg.get("active_set") and self.cfg.get("profiles") is active["profiles"]:
-            return False
-        profile_sets.set_active(active["name"])
-        self.cfg["active_set"] = active["name"]
-        self.cfg["profiles"] = active["profiles"]
-        self.profile_index = 0
-        if self.layer:
-            self.layer_group.button(0).setChecked(True)
-        self.refresh_profiles()
-        self.refresh_layer_switch()
-        self.refresh_pad()
-        self.build_editor()
-        self.toast(f"Profile set: {active['name']}")
-        return True
-
-    def add_profile_set(self, name):
-        name = name.strip()
-        if not name:
-            self.toast("A profile set needs a name.")
-            return False
-        if self._set_name_taken(name):
-            self.toast(f"A profile set is already called “{name}”.")
-            return False
-        self._sync_profiles_into_set()
-        self.cfg.setdefault("sets", []).append({
-            "name": name,
-            "profiles": [{"name": "Default", "match": "", "bindings": {}, "layer_bindings": {}}]})
-        self.mark_dirty()
-        self.refresh_profiles()
-        self.toast(f"Added profile set “{name}”. Switch to it to edit its keys.")
-        return True
-
-    def rename_profile_set(self, old, name):
-        name = name.strip()
-        if not name:
-            self.toast("A profile set needs a name.")
-            return False
-        if self._set_name_taken(name, skip=old):
-            self.toast(f"A profile set is already called “{name}”.")
-            return False
-        for item in self.cfg.get("sets") or []:
-            if item["name"] == old:
-                item["name"] = name
-                break
-        else:
-            return False
-        if self.cfg.get("active_set") == old:
-            profile_sets.set_active(name)
-            self.cfg["active_set"] = name
-        self.mark_dirty()
-        self.refresh_profiles()
-        return True
-
-    def delete_profile_set(self, name):
-        sets = self.cfg.get("sets") or []
-        if len(sets) <= 1:
-            self.toast("The last profile set can't be deleted.")
-            return False
-        if QMessageBox.question(self, "Delete profile set",
-                                f"Delete “{name}”?\nIts profiles and keys will be removed.") != QMessageBox.Yes:
-            return False
-        if self.cfg.get("active_set") == name:
-            other = next(item["name"] for item in sets if item["name"] != name)
-            self.show_profile_set(other)
-        self.cfg["sets"] = [item for item in self.cfg["sets"] if item["name"] != name]
-        self.mark_dirty()
-        self.refresh_profiles()
-        return True
-
-    def add_preset(self):
-        preset = dialogs.PresetDialog.ask(self, self.profile["name"])
-        if preset is None:
-            return
-        if isinstance(preset, templates.Template):
-            return self.apply_template(preset)
-        added, kept = presets.apply(preset, self.keymap())
-        if added:
-            self.mark_dirty()
-            self.refresh_pad()
-            self.build_editor()
-        self.toast(f"{preset.name}: {added} key actions added" + (f", {kept} kept as they were" if kept else ""))
-
-    def apply_template(self, template):
-        """Run one of your Python templates (numpadctl/templates.py) and fill this profile's empty keys with it."""
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        try:
-            result = templates.run(template, self.cfg, self.profile)
-        except templates.TemplateError as e:
-            QMessageBox.warning(self, "Template", str(e))
-            return
-        finally:
-            QApplication.restoreOverrideCursor()
-        added, kept = templates.apply(result, self.profile)
-        if added:
-            self.mark_dirty()
-            self.refresh_pad()
-            self.build_editor()
-        self.toast(f"{template.name}: {added} key actions added" + (f", {kept} kept as they were" if kept else ""))
-        lines = result.notes + ([f"Left out ({len(result.dropped)}):"] + result.dropped[:15] if result.dropped else [])
-        if lines:
-            QMessageBox.information(self, template.name, "\n".join(lines))
-
-    def delete_profile(self):
-        if self.profile_index == 0:
-            self.toast("The Default profile can't be deleted.")
-            return
-        answer = QMessageBox.question(self, "Delete profile", f"Delete “{self.profile['name']}”?\n"
-                                      "Its key setup will be removed.")
-        if answer == QMessageBox.Yes:
-            del self.cfg["profiles"][self.profile_index]
-            self.profile_index = 0
-            self.mark_dirty()
-            self.refresh_profiles()
-            self.refresh_pad()
-            self.build_editor()
-
-    # ---------------------------------------------------------------- share a profile
-    def export_profile(self):
-        safe = "".join(c if c.isalnum() or c in " -_" else "_" for c in self.profile["name"]).strip() or "profile"
-        path, _ = QFileDialog.getSaveFileName(self, "Export profile", str(Path.home() / f"{safe}.numpadprofile.json"),
-                                              "NumpadControl profile (*.json)")
-        if path:
-            self.export_profile_to(path)
-
-    def export_profile_to(self, path):
-        """Write the selected profile to `path` (keys and actions only: no OBS password or other settings)."""
-        data = profile_io.export_profile(self.profile, numpadctl.__version__)
-        try:
-            Path(path).write_text(profile_io.dumps(data), encoding="utf-8")
-        except OSError as e:
-            QMessageBox.warning(self, "Export profile", f"Couldn't save the file:\n{e}")
-            return False
-        self.toast(f"Exported “{self.profile['name']}” to {Path(path).name}")
-        return True
-
-    def import_profile(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Import profile", str(Path.home()),
-                                              "NumpadControl profile (*.json);;All files (*)")
-        if path:
-            self.import_profile_from(path)
-
-    def import_profile_from(self, path, confirm=None):
-        """Add the profile in the file at `path` as a new profile, once confirm(profile, dropped) says yes."""
-        try:
-            with open(path, "rb") as f:
-                text = f.read(profile_io.MAX_BYTES + 1).decode("utf-8", "replace")
-        except OSError as e:
-            QMessageBox.warning(self, "Import profile", f"Couldn't read the file:\n{e}")
-            return False
-        return self.import_profile_text(text, confirm)
-
-    def browse_library(self, ask=None):
-        """Pick a profile from the library; it is imported like any file: checked, shown, then added."""
-        from .library_dialog import LibraryDialog
-        picked = (ask or LibraryDialog.ask)(self)
-        if picked is None:
-            return False
-        entry, text = picked
-        origin = "official profile" if entry.tier == "official" else f"community profile by @{entry.author or 'someone'}"
-        return self.import_profile_text(text, source=f"From the profile library: {origin}.")
-
-    def import_profile_text(self, text, confirm=None, source=None):
-        """Add the profile in `text` (a profile file's contents) once confirm(profile, dropped) says yes.
-
-        `source` says where it came from, shown when asking."""
-        try:
-            profile, dropped = profile_io.parse(text)
-        except profile_io.ProfileFileError as e:
-            QMessageBox.warning(self, "Import profile", f"This file can't be imported: {e}.")
-            return False
-        ask = confirm or (lambda p, d: self.confirm_import(p, d, source))
-        if not ask(profile, dropped):
-            return False
-        profile["name"] = profile_io.unique_name(profile["name"], [p["name"] for p in self.cfg["profiles"]])
-        self.cfg["profiles"].append(profile)
-        self.profile_index = len(self.cfg["profiles"]) - 1
-        self.mark_dirty()
-        self.refresh_profiles()
-        self.refresh_pad()
-        self.build_editor()
-        self.toast(f"Imported “{profile['name']}” ({profile_io.key_count(profile)} keys)"
-                   + ("" if profile["match"] else ". It won't apply until you add a window class (Edit profile…)"))
-        return True
-
-    def confirm_import(self, profile, dropped, source=None):
-        """Show what the profile will do and ask: it comes from a file, so its actions run here as you."""
-        rows = profile_io.summary(profile)
-        lines = [f"{'⚠ ' if risky else '   '}{label}" + (f"  ×{n}" if n > 1 else "") for label, n, risky in rows]
-        box = QMessageBox(self)
-        box.setWindowTitle("Import profile")
-        box.setText(f"Add the profile “{profile['name']}”?")
-        applies = f"windows of: {profile['match']}" if profile["match"] else "no program yet (you choose)"
-        box.setInformativeText(
-            (f"{source}\n" if source else "")
-            + f"{profile_io.key_count(profile)} keys with actions. It applies to {applies}.\n\n"
-            + ("\n".join(lines) if lines else "It has no actions.")
-            + "\n\n⚠ marks actions that run programs, press keys for you or power the PC off. An imported profile "
-              "runs on this computer as you: only import files from people you trust."
-            + (f"\n\nLeft out: {len(dropped)} thing(s) this version can't use." if dropped else ""))
-        if dropped:
-            box.setDetailedText("\n".join(dropped))
-        box.setStandardButtons(QMessageBox.Cancel | QMessageBox.Ok)
-        box.button(QMessageBox.Ok).setText("Import")
-        box.setDefaultButton(QMessageBox.Cancel)
-        return box.exec() == QMessageBox.Ok
-
     def arrange_keys(self):
         """Put the key buttons where the numpad_layout setting says (the key names stay what they are)."""
         placed = ui_common.layout_for(self.cfg)
@@ -1635,6 +1271,9 @@ class MainWindow(QMainWindow):
                 profile[kind] = {key: kept for key, slots in profile[kind].items()
                                  if (kept := {s: b for s, b in slots.items() if actions.is_set(b)})}
         config.save(self.cfg)
+        if self._set_on_save:
+            profile_sets.set_active(self._set_on_save)
+            self._set_on_save = None
         stickers.prune(self.cfg)   # pictures no profile uses any more
         self._saved_cfg = copy.deepcopy(self.cfg)
         self.dirty = False
@@ -1644,10 +1283,14 @@ class MainWindow(QMainWindow):
         return True
 
     def discard_changes(self):
-        self.cfg = config.load()
+        try:
+            self.cfg = config.load()
+        except config.ConfigError as e:   # edited by hand meanwhile: go back to what this window last knew
+            self.cfg = copy.deepcopy(self._saved_cfg)
+            QMessageBox.warning(self, "Settings file", f"The settings file has a mistake in it:\n\n{e}")
         self._saved_cfg = copy.deepcopy(self.cfg)
-        self._undo = self._redo = None
-        self._refresh_undo_buttons()
+        self._set_on_save = None
+        self.forget_undo()
         self.dirty = False
         self.dirty_label.setText("")
         self.fit_appbar()

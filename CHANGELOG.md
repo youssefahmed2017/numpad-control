@@ -37,11 +37,22 @@ what is planned is in [ROADMAP.md](ROADMAP.md). Dates are the day the release wa
 - **The website says what really happens in games with anti-cheat:** on Windows only the keyboard hook comes out, so actions still run
   and the numpad's keys also type into the game (it said the numpad was let go completely). The Docs page links the recipes, every
   page has a link preview, and there is a sitemap.
+- **Undo no longer puts keys into the wrong profile.** After deleting a profile or switching to another profile set, Undo wrote
+  the remembered keys into whatever profile was now in that place. Those two steps now clear Undo and Redo.
+- **A typo in `config.json` no longer stops the service.** It keeps running with the last settings that worked, tells you the
+  line with the mistake, and picks the file up once it is fixed. If the mistake is there when it starts, the keys do nothing and the
+  numpad types as usual until then. The settings window says which line it is and can open the file. The file itself is never changed.
+- **Macros that wait no longer block other keys.** Four waiting macros used to hold up every other action; now 16 can run at once.
+- **Discarding changes no longer switches your profile set.** Switching to a set you just added or renamed, or deleting the active
+  one, reached the service at once. Now it does when you save. Switching between saved sets is still immediate.
+- **The website deletes the daily anti-flooding hash after a day everywhere**, as the privacy page says. It was only cleaned up when a
+  crash report came in, and stayed with uploaded pictures.
 - The winget manifest template now has the privacy policy's address (`PrivacyUrl`), which winget's reviewers ask for.
 
 ### Removed
 - **The AUR package.** Releases no longer publish `numpad-control` to the AUR. There is no Arch package; install with
-  the command on the website.
+  the command on the website. The updater's special case for it is gone too.
+- An outdated plan document, a `backend/` folder with nothing but a note in it and an unused 4.5 MB demo recording.
 
 ## [1.0.4] - 2026-11-27
 

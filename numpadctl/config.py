@@ -106,16 +106,41 @@ def _migrate(data):
     return data
 
 
+class ConfigError(Exception):
+    """config.json is there but can't be used. The text says where the mistake is."""
+
+
 def load():
     try:
-        with open(CONFIG_PATH) as f:
+        with open(CONFIG_PATH, encoding="utf-8") as f:
             data = json.load(f)
+        _migrate(data)  # before defaults, or the default profile would hide old bindings
     except FileNotFoundError:
         return _migrate(json.loads(json.dumps(DEFAULT_CONFIG)))
-    _migrate(data)  # before defaults, or the default profile would hide old bindings
+    except json.JSONDecodeError as e:
+        raise ConfigError(f"{CONFIG_PATH}, line {e.lineno}, column {e.colno}: {e.msg}") from e
+    except (OSError, UnicodeDecodeError) as e:
+        raise ConfigError(f"{CONFIG_PATH} can't be read: {e}") from e
+    except (AttributeError, KeyError, TypeError) as e:  # valid JSON, but e.g. a list where an object belongs
+        raise ConfigError(f"{CONFIG_PATH} doesn't have the expected layout ({e})") from e
     for key, value in DEFAULT_CONFIG.items():
         data.setdefault(key, json.loads(json.dumps(value)))
     return data
+
+
+def idle():
+    """Settings that do nothing: what the service runs with until a config.json it can't read is fixed."""
+    data = json.loads(json.dumps(DEFAULT_CONFIG))
+    data.update(grab=False, updates="off")   # (your own choice about updates is in the file that can't be read)
+    data["profiles"][0]["bindings"] = {}
+    return _migrate(data)
+
+
+def load_or_idle():
+    try:
+        return load()
+    except ConfigError:
+        return idle()
 
 
 def _for_disk(data):
@@ -136,7 +161,7 @@ def save(data):
     tmp = CONFIG_PATH.with_suffix(".tmp")
     # 0600: the file may contain the OBS websocket password.
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as f:
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
     os.replace(tmp, CONFIG_PATH)
 

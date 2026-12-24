@@ -44,7 +44,11 @@ class DiagnosticsDialog(QDialog):
         self.text.setPlainText("Collecting…")
         window = self.window
         from numpadctl import config
-        cfg = config.load()
+        try:
+            cfg = config.load()
+        except config.ConfigError as e:
+            self._show(None, e)
+            return
         status = window.last_status
         ui_common.run_in_background(lambda: diagnostics.collect(cfg, status), self._show, window.dispatch)
 

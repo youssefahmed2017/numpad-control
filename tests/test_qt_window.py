@@ -506,6 +506,79 @@ class QtWindowTest(unittest.TestCase):
         self.assertEqual([p["name"] for p in self.w.cfg["profiles"]], ["Default", "Streaming"])
         self.assertEqual(self.w.slot_binding("2", "tap")["action"], "none")
 
+    def sets_in_a_temp_folder(self):
+        from numpadctl import profile_sets
+        root = Path(self.tmp.name)
+        for name, value in (("STATE_DIR", root), ("STATE_PATH", root / "profile_set.json")):
+            patch = mock.patch.object(profile_sets, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        return profile_sets
+
+    def test_undo_never_puts_keys_into_another_profile(self):
+        self.w.cfg["profiles"] += [{"name": n, "match": n, "bindings": {k: {"tap": {"action": "mic_mute", "params": {}}}},
+                                    "layer_bindings": {}} for n, k in (("A", "7"), ("B", "8"))]
+        self.w.refresh_profiles()
+        self.w.profile_combo.setCurrentIndex(1)
+        self.w.select("2")
+        self.pick(0, "media_stop")
+        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+            self.w.delete_profile()
+        self.assertFalse(self.w.undo_button.isEnabled())
+        self.w.undo()
+        self.assertEqual([(p["name"], list(p["bindings"])) for p in self.w.cfg["profiles"][1:]], [("B", ["8"])])
+
+    def test_undo_never_puts_keys_into_another_set(self):
+        self.sets_in_a_temp_folder()
+        self.w.add_profile_set("Gaming")
+        self.w.select("2")
+        self.pick(0, "media_stop")
+        self.w.show_profile_set("Gaming")
+        self.w.undo()
+        self.assertEqual(self.w.cfg["profiles"][0]["bindings"], {})
+
+    def test_the_service_switches_to_an_unsaved_set_only_when_you_save(self):
+        profile_sets = self.sets_in_a_temp_folder()
+        profile_sets.set_active("Default")
+        self.w.add_profile_set("Gaming")
+        self.w.show_profile_set("Gaming")
+        self.assertEqual(profile_sets.active_name(), "Default")
+        self.w.discard_changes()
+        self.assertEqual((profile_sets.active_name(), self.w.cfg["active_set"]), ("Default", "Default"))
+        self.w.add_profile_set("Gaming")
+        self.w.show_profile_set("Gaming")
+        self.assertTrue(self.w.save())
+        self.assertEqual(profile_sets.active_name(), "Gaming")
+        self.w.show_profile_set("Default")   # a set the service knows: at once, as before
+        self.assertEqual(profile_sets.active_name(), "Default")
+        self.w.rename_profile_set("Default", "Home")
+        self.assertEqual(profile_sets.active_name(), "Default")
+        self.w.save()
+        self.assertEqual(profile_sets.active_name(), "Home")
+
+    def test_discarding_keeps_the_set_whose_deletion_you_discard(self):
+        profile_sets = self.sets_in_a_temp_folder()
+        self.w.add_profile_set("Gaming")
+        self.w.save()
+        self.w.show_profile_set("Gaming")
+        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+            self.w.delete_profile_set("Gaming")
+        self.assertEqual(self.w.cfg["active_set"], "Default")
+        self.w.discard_changes()
+        self.assertEqual((profile_sets.active_name(), self.w.cfg["active_set"]), ("Gaming", "Gaming"))
+
+    def test_discarding_with_a_damaged_settings_file_goes_back_to_the_last_saved_settings(self):
+        self.assertTrue(self.w.save())
+        before = copy.deepcopy(self.w.cfg)
+        self.w.select("2")
+        self.pick(0, "media_stop")
+        config.CONFIG_PATH.write_text("{")
+        with mock.patch.object(QMessageBox, "warning") as warning:
+            self.w.discard_changes()
+        self.assertIn("line 1", warning.call_args.args[2])
+        self.assertEqual(self.w.cfg, before)
+        self.assertEqual(config.CONFIG_PATH.read_text(), "{")
+
     def test_undo_puts_back_a_macro_step_and_an_app_choice(self):
         self.w.select("7")
         self.pick(0, "macro")

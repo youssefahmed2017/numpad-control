@@ -16,7 +16,6 @@ from .appearance import APPEARANCES, AppearancePage  # noqa: F401 (APPEARANCES: 
 from .widgets import card, label
 
 
-
 class SettingsDialog(QDialog):
     """Two tabs: General (device, keys, the key map overlay, modes, OBS) and Appearance (appearance.py).
     Read the result with values(). Appearance changes show on the whole app at once (MainWindow.preview_look)."""
@@ -37,6 +36,23 @@ class SettingsDialog(QDialog):
         layout = QVBoxLayout(page)
         layout.setSpacing(14)
 
+        for build in (self._device_card, self._keys_card, self._overlay_card, self._modes_card, self._obs_card):
+            layout.addWidget(build(cfg))
+        layout.addStretch()
+
+        scroll.setWidget(page)
+        self.tabs.addTab(scroll, "General")
+        self.tabs.addTab(self._appearance_tab(cfg), "Appearance")
+        buttons = QDialogButtonBox()
+        self.support_button = PushButton("Support NumpadControl")
+        self.support_button.setToolTip("Leave a tip on Ko-fi. Optional: everything stays free and nothing is locked.")
+        self.support_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(ui_common.SUPPORT_URL)))
+        buttons.addButton(self.support_button, QDialogButtonBox.HelpRole)
+        buttons.addButton(PushButton("Close"), QDialogButtonBox.RejectRole)
+        buttons.rejected.connect(self.accept)
+        outer.addWidget(buttons)
+
+    def _device_card(self, cfg):
         frame, box = card()
         box.addWidget(label("Device", "heading"))
         row = QHBoxLayout()
@@ -51,8 +67,9 @@ class SettingsDialog(QDialog):
         self.grab = Switch("Stop numpad from typing (keys only trigger actions)")
         self.grab.setChecked(cfg["grab"])
         box.addWidget(self.grab)
-        layout.addWidget(frame)
+        return frame
 
+    def _keys_card(self, cfg):
         frame, box = card()
         box.addWidget(label("Keys", "heading"))
         box.addWidget(label("Layer key: hold it to give every other key a second set of actions", "small"))
@@ -72,8 +89,9 @@ class SettingsDialog(QDialog):
         self.feedback = Switch("On-screen confirmations (e.g. “Recording” when OBS starts recording)")
         self.feedback.setChecked(cfg.get("feedback", True))
         box.addWidget(self.feedback)
-        layout.addWidget(frame)
+        return frame
 
+    def _overlay_card(self, cfg):
         frame, box = card()
         box.addWidget(label("Key map overlay", "heading"))
         box.addWidget(label("A see-through copy of your numpad fades onto the screen, showing what each key does: "
@@ -117,8 +135,9 @@ class SettingsDialog(QDialog):
         row.addWidget(preview)
         row.addStretch()
         box.addLayout(row)
-        layout.addWidget(frame)
+        return frame
 
+    def _modes_card(self, cfg):
         frame, box = card()
         box.addWidget(label("Modes", "heading"))
         box.addWidget(label("On/off switches that “If a mode is on…” keys check. Flip them here, or with "
@@ -135,8 +154,9 @@ class SettingsDialog(QDialog):
         add_row.addWidget(add)
         box.addLayout(add_row)
         self.fill_modes()
-        layout.addWidget(frame)
+        return frame
 
+    def _obs_card(self, cfg):
         frame, box = card()
         box.addWidget(label("OBS", "heading"))
         box.addWidget(label("In OBS: Tools → WebSocket Server Settings → Enable WebSocket server. "
@@ -158,11 +178,9 @@ class SettingsDialog(QDialog):
         test_row.addWidget(test)
         test_row.addWidget(self.obs_result, 1)
         box.addLayout(test_row)
-        layout.addWidget(frame)
-        layout.addStretch()
+        return frame
 
-        scroll.setWidget(page)
-        self.tabs.addTab(scroll, "General")
+    def _appearance_tab(self, cfg):
         self.look_page = AppearancePage(cfg)
         self.appearance, self.accent, self.contrast = (self.look_page.appearance, self.look_page.accent,
                                                        self.look_page.contrast)
@@ -173,20 +191,12 @@ class SettingsDialog(QDialog):
         holder_layout.addWidget(self.look_page)
         holder_layout.addStretch()
         look_scroll.setWidget(holder)
-        self.tabs.addTab(look_scroll, "Appearance")
         # a burst of changes (scrolling through a list, typing an opacity) is shown once, when it settles
         self._preview_timer = QTimer(self, singleShot=True, interval=120)
         self._preview_timer.timeout.connect(self.preview_look)
         self.look_page.changed.connect(self._preview_timer.start)
         self.look_page.show_status()
-        buttons = QDialogButtonBox()
-        self.support_button = PushButton("Support NumpadControl")
-        self.support_button.setToolTip("Leave a tip on Ko-fi. Optional: everything stays free and nothing is locked.")
-        self.support_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(ui_common.SUPPORT_URL)))
-        buttons.addButton(self.support_button, QDialogButtonBox.HelpRole)
-        buttons.addButton(PushButton("Close"), QDialogButtonBox.RejectRole)
-        buttons.rejected.connect(self.accept)
-        outer.addWidget(buttons)
+        return look_scroll
 
     def _show_device(self):
         d = self.device
@@ -374,18 +384,18 @@ class ProfileDialog(QDialog):
         return dialog.name.text().strip(), dialog.classes.text().strip()
 
 
-class PresetDialog(QDialog):
-    """Pick a starter setup: a built-in preset or one of your Python templates (numpadctl/templates.py).
-    Either fills only the keys that have nothing yet."""
+class _TemplatesDialog(QDialog):
+    """A list with your Python templates (numpadctl/templates.py) in it, and the buttons to write, edit, import and
+    delete them. Subclasses fill `entries` and the list, and describe the selected row."""
 
-    def __init__(self, parent, profile_name):
+    def __init__(self, parent, window, title, intro):
         super().__init__(parent)
-        self.setWindowTitle("Starter preset")
+        self.window = window
+        self.setWindowTitle(title)
         self.setMinimumWidth(500)
         layout = QVBoxLayout(self)
-        layout.addWidget(label("Starter preset", "title"))
-        layout.addWidget(label(f"Fills the empty keys of “{profile_name}”. Keys that already do something are kept.",
-                               "dim", wrap=True))
+        layout.addWidget(label(title, "title"))
+        layout.addWidget(label(intro, "dim", wrap=True))
         self.list = QListWidget()
         layout.addWidget(self.list)
         self.description = label("", "small", wrap=True)
@@ -406,170 +416,31 @@ class PresetDialog(QDialog):
         row.addStretch()
         layout.addLayout(row)
         self.list.currentRowChanged.connect(self._describe)
-        self.list.itemDoubleClicked.connect(lambda _: self.chosen() and self.accept())
-        buttons = QDialogButtonBox()
-        self.ok = PushButton("Add keys")
-        self.ok.setObjectName("primary")
-        self.ok.setDefault(True)
-        buttons.addButton(self.ok, QDialogButtonBox.AcceptRole)
-        buttons.addButton(PushButton("Cancel"), QDialogButtonBox.RejectRole)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
-        self.fill()
 
-    def fill(self):
-        """The built-in presets, then your templates (listed by reading them, not running them)."""
-        self.entries = list(presets.PRESETS) + templates.list_templates()
-        self.list.clear()
-        for entry in self.entries:
-            if isinstance(entry, templates.Template):
-                item = QListWidgetItem(f"{entry.name}   ·   your template")
-                if entry.problem:   # still selectable, so Edit… can fix it; Add keys stays off
-                    item.setText(f"{entry.name}   ·   {entry.path.name} {entry.problem}")
-                    item.setForeground(QColor(theme.current.get("error", "#c62828")))
-            else:
-                item = QListWidgetItem(entry.name)
-            self.list.addItem(item)
-        self.list.setCurrentRow(0)
+    def _add_row(self, text, problem=False):
+        item = QListWidgetItem(text)
+        if problem:
+            item.setForeground(QColor(theme.current.get("error", "#c62828")))
+        self.list.addItem(item)
 
-    def _describe(self, row):
-        entry = self.entries[row] if 0 <= row < len(self.entries) else None
-        if isinstance(entry, templates.Template):
-            text = (entry.description or "No DESCRIPTION in the file.") + f"\n{entry.path}"
-        else:
-            text = entry.description if entry else ""
-        self.description.setText(text)
-        self.ok.setEnabled(self.chosen() is not None)
-        mine = isinstance(entry, templates.Template)
-        for name in ("Edit…", "Delete"):
-            self.template_buttons[name].setEnabled(mine)
-
-    def chosen(self):
+    def _entry(self):
         row = self.list.currentRow()
-        entry = self.entries[row] if 0 <= row < len(self.entries) else None
-        if isinstance(entry, templates.Template) and entry.problem:
-            return None
-        return entry
+        return self.entries[row] if 0 <= row < len(self.entries) else None
 
     def selected_template(self):
-        row = self.list.currentRow()
-        entry = self.entries[row] if 0 <= row < len(self.entries) else None
+        entry = self._entry()
         return entry if isinstance(entry, templates.Template) else None
+
+    def _describe(self, _row):
+        template = self.selected_template()
+        self.description.setText((template.description or "No DESCRIPTION in the file.") + f"\n{template.path}"
+                                 if template else self.no_template_text())
+        for name in ("Edit…", "Delete"):
+            self.template_buttons[name].setEnabled(template is not None)
 
     def _select(self, path):
         self.fill()
         paths = [getattr(e, "path", None) for e in self.entries]
-        if path in paths:
-            self.list.setCurrentRow(paths.index(path))
-
-    def _edit(self, path=None):
-        from .template_editor import TemplateEditor
-        editor = TemplateEditor(self, self.parent(), path)
-        if editor.exec() == QDialog.Accepted:
-            self._select(editor.path)
-
-    def new_template(self):
-        self._edit()
-
-    def edit_template(self):
-        template = self.selected_template()
-        if template:
-            self._edit(template.path)
-
-    def import_template(self, path=None):
-        from PySide6.QtWidgets import QFileDialog
-        path = path or QFileDialog.getOpenFileName(self, "Import a template", str(Path.home()),
-                                                   "Python templates (*.py)")[0]
-        if not path:
-            return
-        try:
-            self._select(templates.import_template(path))
-        except templates.TemplateError as e:
-            QMessageBox.warning(self, "Import template", str(e))
-
-    def delete_template(self):
-        template = self.selected_template()
-        if template and QMessageBox.question(self, "Delete template",
-                                             f"Delete “{template.name}” ({template.path.name})?") == QMessageBox.Yes:
-            templates.delete_template(template.path)
-            self.fill()
-
-    @classmethod
-    def ask(cls, parent, profile_name):
-        dialog = cls(parent, profile_name)
-        return dialog.chosen() if dialog.exec() == QDialog.Accepted else None
-
-
-class TemplateListDialog(QDialog):
-    """Tools → Manage templates…: write, edit, import and delete your Python templates."""
-
-    def __init__(self, window):
-        super().__init__(window if isinstance(window, QWidget) else None)
-        self.window = window
-        self.setWindowTitle("Templates")
-        self.setMinimumWidth(500)
-        layout = QVBoxLayout(self)
-        layout.addWidget(label("Templates", "title"))
-        layout.addWidget(label("Your Python templates. Apply one from Tools → Add a starter preset…; "
-                               "it fills only the keys that have nothing yet.", "dim", wrap=True))
-        self.list = QListWidget()
-        layout.addWidget(self.list)
-        self.description = label("", "small", wrap=True)
-        layout.addWidget(self.description)
-        row = QHBoxLayout()
-        self.template_buttons = {}
-        for text, tip, handler in (
-                ("New template…", "Write your own template (Python) in the built-in editor", self.new_template),
-                ("Edit…", "Open the selected template in the editor", self.edit_template),
-                ("Import…", "Add a template file (.py) someone shared with you", self.import_template),
-                ("Delete", "Remove the selected template", self.delete_template)):
-            button = PushButton(text)
-            button.setObjectName("flat")
-            button.setToolTip(tip)
-            button.clicked.connect(handler)
-            row.addWidget(button)
-            self.template_buttons[text] = button
-        row.addStretch()
-        layout.addLayout(row)
-        self.list.currentRowChanged.connect(self._describe)
-        self.list.itemDoubleClicked.connect(lambda _: self.edit_template())
-        buttons = QDialogButtonBox()
-        buttons.addButton(PushButton("Close"), QDialogButtonBox.RejectRole)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
-        self.fill()
-
-    def fill(self):
-        self.entries = templates.list_templates()
-        self.list.clear()
-        for entry in self.entries:
-            text = entry.name
-            if entry.problem:
-                text = f"{entry.name}   ·   {entry.path.name} {entry.problem}"
-            item = QListWidgetItem(text)
-            if entry.problem:
-                item.setForeground(QColor(theme.current.get("error", "#c62828")))
-            self.list.addItem(item)
-        if self.entries:
-            self.list.setCurrentRow(0)
-        else:
-            self._describe(-1)
-
-    def _describe(self, row):
-        entry = self.entries[row] if 0 <= row < len(self.entries) else None
-        self.description.setText((entry.description or "No DESCRIPTION in the file.") + f"\n{entry.path}"
-                                 if entry else "No templates yet. New template… writes one.")
-        for name in ("Edit…", "Delete"):
-            self.template_buttons[name].setEnabled(entry is not None)
-
-    def selected(self):
-        row = self.list.currentRow()
-        return self.entries[row] if 0 <= row < len(self.entries) else None
-
-    def _select(self, path):
-        self.fill()
-        paths = [e.path for e in self.entries]
         if path in paths:
             self.list.setCurrentRow(paths.index(path))
 
@@ -583,7 +454,7 @@ class TemplateListDialog(QDialog):
         self._edit()
 
     def edit_template(self):
-        template = self.selected()
+        template = self.selected_template()
         if template:
             self._edit(template.path)
 
@@ -599,11 +470,89 @@ class TemplateListDialog(QDialog):
             QMessageBox.warning(self, "Import template", str(e))
 
     def delete_template(self):
-        template = self.selected()
+        template = self.selected_template()
         if template and QMessageBox.question(self, "Delete template",
                                              f"Delete “{template.name}” ({template.path.name})?") == QMessageBox.Yes:
             templates.delete_template(template.path)
             self.fill()
+
+
+class PresetDialog(_TemplatesDialog):
+    """Pick a starter setup: a built-in preset or one of your templates. Either fills only the keys that have nothing yet."""
+
+    def __init__(self, parent, profile_name):
+        super().__init__(parent, parent, "Starter preset",
+                         f"Fills the empty keys of “{profile_name}”. Keys that already do something are kept.")
+        self.list.itemDoubleClicked.connect(lambda _: self.chosen() and self.accept())
+        buttons = QDialogButtonBox()
+        self.ok = PushButton("Add keys")
+        self.ok.setObjectName("primary")
+        self.ok.setDefault(True)
+        buttons.addButton(self.ok, QDialogButtonBox.AcceptRole)
+        buttons.addButton(PushButton("Cancel"), QDialogButtonBox.RejectRole)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        self.layout().addWidget(buttons)
+        self.fill()
+
+    def fill(self):
+        """The built-in presets, then your templates (listed by reading them, not running them)."""
+        self.entries = list(presets.PRESETS) + templates.list_templates()
+        self.list.clear()
+        for entry in self.entries:
+            if not isinstance(entry, templates.Template):
+                self._add_row(entry.name)
+            elif entry.problem:   # still selectable, so Edit… can fix it; Add keys stays off
+                self._add_row(f"{entry.name}   ·   {entry.path.name} {entry.problem}", problem=True)
+            else:
+                self._add_row(f"{entry.name}   ·   your template")
+        self.list.setCurrentRow(0)
+
+    def no_template_text(self):
+        entry = self._entry()
+        return entry.description if entry else ""
+
+    def _describe(self, row):
+        super()._describe(row)
+        self.ok.setEnabled(self.chosen() is not None)
+
+    def chosen(self):
+        entry = self._entry()
+        return None if isinstance(entry, templates.Template) and entry.problem else entry
+
+    @classmethod
+    def ask(cls, parent, profile_name):
+        dialog = cls(parent, profile_name)
+        return dialog.chosen() if dialog.exec() == QDialog.Accepted else None
+
+
+class TemplateListDialog(_TemplatesDialog):
+    """Tools → Manage templates…: write, edit, import and delete your Python templates."""
+
+    def __init__(self, window):
+        super().__init__(window if isinstance(window, QWidget) else None, window, "Templates",
+                         "Your Python templates. Apply one from Tools → Add a starter preset…; "
+                         "it fills only the keys that have nothing yet.")
+        self.list.itemDoubleClicked.connect(lambda _: self.edit_template())
+        buttons = QDialogButtonBox()
+        buttons.addButton(PushButton("Close"), QDialogButtonBox.RejectRole)
+        buttons.rejected.connect(self.reject)
+        self.layout().addWidget(buttons)
+        self.fill()
+
+    def fill(self):
+        self.entries = templates.list_templates()
+        self.list.clear()
+        for entry in self.entries:
+            self._add_row(f"{entry.name}   ·   {entry.path.name} {entry.problem}" if entry.problem else entry.name,
+                          problem=bool(entry.problem))
+        if self.entries:
+            self.list.setCurrentRow(0)
+        else:
+            self._describe(-1)
+
+    def no_template_text(self):
+        return "No templates yet. New template… writes one."
 
 
 class ProfileSetsDialog(QDialog):

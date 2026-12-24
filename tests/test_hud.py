@@ -8,7 +8,7 @@ from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from numpadctl import actions, config, daemon  # noqa: E402
+from numpadctl import actions, config, daemon, overlay  # noqa: E402
 
 
 def b(action, **params):
@@ -240,8 +240,8 @@ class SupervisorTest(unittest.IsolatedAsyncioTestCase):
             self.spawned.append(FakeProcess())
             return self.spawned[-1]
         for patch in (mock.patch.object(daemon.Daemon, "reload_if_changed", lambda self: None),
-                      mock.patch.object(daemon, "spawn_hud", spawn),
-                      mock.patch.object(daemon, "display_ready", lambda env=None: self.display),
+                      mock.patch.object(overlay, "spawn", spawn),
+                      mock.patch.object(overlay, "display_ready", lambda env=None: self.display),
                       mock.patch.object(daemon.actions, "refresh_session_env", lambda: None),
                       mock.patch.object(daemon, "HUD_CHECK_SECONDS", 0.01)):
             patch.start()
@@ -262,7 +262,7 @@ class SupervisorTest(unittest.IsolatedAsyncioTestCase):
         self.d.cfg = make_cfg({}, layer_key=".")
         await self.watch()
         self.assertEqual(self.spawned, [])
-        self.assertEqual(self.d.hud_failures, 0)
+        self.assertEqual(self.d.overlay.failures, 0)
         self.display = True
         await self.watch(until=lambda: self.spawned)
         self.assertEqual(len(self.spawned), 1)
@@ -337,7 +337,7 @@ class StaleOverlayTest(unittest.TestCase):
         import tempfile
         from pathlib import Path
         self.state = Path(tempfile.mkdtemp())
-        patch = mock.patch.object(daemon.paths, "state_dir", lambda: self.state)
+        patch = mock.patch.object(overlay.paths, "state_dir", lambda: self.state)
         patch.start()
         self.addCleanup(patch.stop)
         self.addCleanup(lambda: __import__("shutil").rmtree(self.state, ignore_errors=True))
@@ -379,39 +379,39 @@ class StaleOverlayTest(unittest.TestCase):
 
     def test_an_overlay_left_behind_is_ended(self):
         stale = self.sleeper("numpadctl_ui.hud")  # looks like our overlay in the process list
-        daemon.hud_pid_file().write_text(str(stale.pid))
-        daemon.kill_stale_hud()
+        overlay.pid_file().write_text(str(stale.pid))
+        overlay.kill_stale()
         self.assertTrue(self.wait_gone(stale))
-        self.assertFalse(daemon.hud_pid_file().exists())
+        self.assertFalse(overlay.pid_file().exists())
 
     def test_a_process_that_is_not_our_overlay_is_left_alone(self):
         other = self.sleeper("something-else")  # the pid was reused by an unrelated program
-        daemon.hud_pid_file().write_text(str(other.pid))
-        daemon.kill_stale_hud()
+        overlay.pid_file().write_text(str(other.pid))
+        overlay.kill_stale()
         self.assertFalse(self.wait_gone(other) and False)
         self.assertIsNone(other.poll(), "still running")
 
     def test_junk_or_nothing_in_the_pid_file_is_fine(self):
-        daemon.kill_stale_hud()
-        daemon.hud_pid_file().write_text("not a number")
-        daemon.kill_stale_hud()
-        self.assertFalse(daemon.hud_pid_file().exists())
+        overlay.kill_stale()
+        overlay.pid_file().write_text("not a number")
+        overlay.kill_stale()
+        self.assertFalse(overlay.pid_file().exists())
 
     def test_spawning_ends_the_old_one_and_remembers_the_new_one(self):
         stale = self.sleeper("numpadctl_ui.hud")
-        daemon.hud_pid_file().write_text(str(stale.pid))
-        with mock.patch.object(daemon.subprocess, "Popen", return_value=mock.Mock(pid=424242)), \
+        overlay.pid_file().write_text(str(stale.pid))
+        with mock.patch.object(overlay.subprocess, "Popen", return_value=mock.Mock(pid=424242)), \
                 mock.patch.object(daemon.actions, "refresh_session_env", lambda: True), \
-                mock.patch.object(daemon, "IS_WINDOWS", False):
-            daemon.spawn_hud()
+                mock.patch.object(overlay, "IS_WINDOWS", False):
+            overlay.spawn()
         self.assertTrue(self.wait_gone(stale))
-        self.assertEqual(daemon.hud_pid_file().read_text(), "424242")
+        self.assertEqual(overlay.pid_file().read_text(), "424242")
 
     def test_stopping_it_forgets_the_pid(self):
         d = daemon.Daemon(run_action=lambda *a: None)
-        daemon.hud_pid_file().write_text("1")
-        d.stop_hud()
-        self.assertFalse(daemon.hud_pid_file().exists())
+        overlay.pid_file().write_text("1")
+        d.overlay.stop()
+        self.assertFalse(overlay.pid_file().exists())
 
 
 @LINUX_ONLY
@@ -449,22 +449,22 @@ class StopsCleanlyTest(unittest.IsolatedAsyncioTestCase):
 @LINUX_ONLY
 class SpawnTest(unittest.TestCase):
     def test_on_linux_wayland_it_runs_through_xwayland_so_it_can_float_above_everything(self):
-        with mock.patch.object(daemon.subprocess, "Popen") as popen, \
+        with mock.patch.object(overlay.subprocess, "Popen") as popen, \
                 mock.patch.object(daemon.actions, "refresh_session_env", lambda: True), \
-                mock.patch.dict(daemon.os.environ, {"DISPLAY": ":0", "WAYLAND_DISPLAY": "wayland-1"}), \
-                mock.patch.object(daemon, "IS_WINDOWS", False):
-            daemon.spawn_hud()
+                mock.patch.dict(overlay.os.environ, {"DISPLAY": ":0", "WAYLAND_DISPLAY": "wayland-1"}), \
+                mock.patch.object(overlay, "IS_WINDOWS", False):
+            overlay.spawn()
         argv, kwargs = popen.call_args
         self.assertEqual(argv[0][1:], ["-m", "numpadctl_ui.hud"])
         self.assertEqual(kwargs["env"]["QT_QPA_PLATFORM"], "xcb")
         self.assertTrue(kwargs["start_new_session"])
 
     def test_without_xwayland_it_leaves_the_platform_alone(self):
-        with mock.patch.object(daemon.subprocess, "Popen") as popen, \
+        with mock.patch.object(overlay.subprocess, "Popen") as popen, \
                 mock.patch.object(daemon.actions, "refresh_session_env", lambda: True), \
-                mock.patch.dict(daemon.os.environ, {"WAYLAND_DISPLAY": "wayland-1"}, clear=True), \
-                mock.patch.object(daemon, "IS_WINDOWS", False):
-            daemon.spawn_hud()
+                mock.patch.dict(overlay.os.environ, {"WAYLAND_DISPLAY": "wayland-1"}, clear=True), \
+                mock.patch.object(overlay, "IS_WINDOWS", False):
+            overlay.spawn()
         self.assertNotIn("QT_QPA_PLATFORM", popen.call_args.kwargs["env"])
 
 
@@ -559,16 +559,16 @@ class HudWindowTest(unittest.TestCase):
 @LINUX_ONLY
 class DisplayReadyTest(unittest.TestCase):
     def test_no_display_variables_means_not_ready(self):
-        self.assertFalse(daemon.display_ready({}))
+        self.assertFalse(overlay.display_ready({}))
 
     def test_a_wayland_name_without_its_socket_is_not_ready(self):
-        self.assertFalse(daemon.display_ready({"WAYLAND_DISPLAY": "wayland-nope", "XDG_RUNTIME_DIR": "/nonexistent"}))
+        self.assertFalse(overlay.display_ready({"WAYLAND_DISPLAY": "wayland-nope", "XDG_RUNTIME_DIR": "/nonexistent"}))
 
     def test_a_wayland_socket_that_exists_is_ready(self):
         import tempfile
         with tempfile.TemporaryDirectory() as runtime:
             open(f"{runtime}/wayland-9", "w").close()
-            self.assertTrue(daemon.display_ready({"WAYLAND_DISPLAY": "wayland-9", "XDG_RUNTIME_DIR": runtime}))
+            self.assertTrue(overlay.display_ready({"WAYLAND_DISPLAY": "wayland-9", "XDG_RUNTIME_DIR": runtime}))
 
 
 if __name__ == "__main__":

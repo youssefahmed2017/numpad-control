@@ -4,7 +4,7 @@ each key does: the Normal keys on the left, the Layer keys (layer key held) on t
 When it shows is the service's choice (config.hud_settings): by default Layer + a key (Enter) opens it and the
 same combo, or letting go of the layer key, closes it; the old way shows it for as long as the layer key is held.
 
-It runs as its own small process (the service starts it, see Daemon.manage_hud) and listens to the service like the
+It runs as its own small process (the service starts it, see numpadctl/overlay.py) and listens to the service like the
 settings window does. It never takes focus and lets every click through. On Linux it is started through XWayland, where
 a window the window manager doesn't manage floats above everything without being tiled or stealing the keyboard."""
 
@@ -78,7 +78,7 @@ class Hud(QWidget):
         self.icons = dict(icons) if isinstance(icons, dict) else {}
         self.base_icons = dict(base_icons) if isinstance(base_icons, dict) else {}
         self._size_for(halves=1 if self.base is None else 2)
-        self.cells = ui_common.layout_for(config.load())   # read again each time: the layout can change in Settings
+        self.cells = ui_common.layout_for(config.load_or_idle())   # read again each time: the layout can change in Settings
         screen = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
         area = screen.geometry()
         self.move(area.x() + (area.width() - self.width()) // 2, area.y() + (area.height() - self.height()) // 2)
@@ -218,12 +218,12 @@ def run():
     app = QApplication(sys.argv[:1])
     app.setApplicationName("NumpadControl key map")
     app.setQuitOnLastWindowClosed(False)
-    cfg = config.load()
+    cfg = config.load_or_idle()
     # the overlay takes your colours, font and motion, but always draws its Material keys (it has no classic look)
     look = {**config.look_settings(cfg), "material": True}
     theme.apply(app, cfg.get("appearance", "auto"), cfg.get("accent", tokens.DEFAULT_ACCENT),
                 cfg.get("contrast", "standard"), look)
-    theme.watch_look(app, config.load)
+    theme.watch_look(app, config.load_or_idle)
     hud = Hud()
     dispatch = Dispatcher()
     hud.link = ui_common.ServiceLink(hud.on_message, dispatch)  # kept alive by the HUD for as long as the app runs

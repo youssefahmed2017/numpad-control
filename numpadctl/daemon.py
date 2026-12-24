@@ -10,18 +10,17 @@ import json
 import logging
 import os
 import signal
-import subprocess
 import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
-from . import actions, config, games, hints, keys, logs, stickers, updater
-from .platform import IS_WINDOWS, ipc, numpad_input, paths, processes
+from . import actions, config, games, hints, keys, logs, overlay, stickers, updater
+from .platform import IS_WINDOWS, ipc, numpad_input, processes
 
 log = logging.getLogger("numpadctl")
 
+ACTION_THREADS = 16       # actions running at once: a macro that waits holds one until it is done
 ZERO_BURST_WINDOW = 0.06  # the "000" key sends "0" three times within a few ms
 HOLD_TIME = 0.45          # held this long = "hold"
 DOUBLE_TAP_TIME = 0.3     # second press within this = "double tap"
@@ -40,87 +39,10 @@ SELECT_RUN_WINDOW = 1.5   # settings window in front: a second press of the same
 UPDATE_FIRST_CHECK = 60   # seconds after starting before looking for an update (not slowing the start)
 UPDATE_LOOP_SECONDS = 3600  # how often it wakes to see whether the daily check is due
 HUD_CHECK_SECONDS = 2      # how often the key map overlay process is checked on (started, restarted, stopped)
-HUD_QUICK_FAILURE = 5     # an overlay process that dies within this many seconds counts as failing at once
 HUD_PREVIEW_SECONDS = 3   # how long the settings window's "Preview" shows the key map
 HUD_PREVIEW_DELAY = 0.3   # ...after this short wait (an overlay that connects later is told by itself)
 DEVICE_CHECK_SECONDS = 2  # how often extra devices (whole keyboards) are looked for or dropped
 RELEASE_CHORD = {"KEY_LEFTCTRL", "KEY_LEFTALT", "KEY_ESC"}  # held on a grabbed extra keyboard: gives it back
-
-def hud_pid_file():
-    return paths.state_dir() / "hud.pid"
-
-
-def hud_error_file():
-    return paths.state_dir() / "hud.err"
-
-
-def hud_error_tail(lines=8):
-    """The last lines the overlay process printed to stderr before it died (empty when there are none)."""
-    try:
-        return " | ".join(hud_error_file().read_text(errors="replace").strip().splitlines()[-lines:])
-    except OSError:
-        return ""
-
-
-def kill_stale_hud():
-    """End a key map overlay left behind by an earlier service (it was killed or crashed): only ever one."""
-    try:
-        pid = int(hud_pid_file().read_text().strip())
-        if pid != os.getpid() and "numpadctl_ui.hud" in Path(f"/proc/{pid}/cmdline").read_text().replace("\0", " "):
-            os.kill(pid, signal.SIGTERM)  # (a pid that is not our overlay any more is left alone)
-    except (OSError, ValueError):
-        pass
-    hud_pid_file().unlink(missing_ok=True)
-
-
-def display_ready(env=None):
-    """Linux: is there a display the overlay can open on? At login the service can start before the desktop has put
-    WAYLAND_DISPLAY / DISPLAY into the session, and Qt then aborts (a core dump) every time it is started."""
-    if IS_WINDOWS:
-        return True
-    env = os.environ if env is None else env
-    wayland, x11 = env.get("WAYLAND_DISPLAY"), env.get("DISPLAY")
-    if wayland:
-        runtime = env.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
-        if os.path.exists(wayland if os.path.isabs(wayland) else os.path.join(runtime, wayland)):
-            return True
-    if x11 and x11.startswith(":"):
-        return os.path.exists(f"/tmp/.X11-unix/X{x11[1:].split('.')[0]}")
-    return False
-
-
-def spawn_hud():
-    """Start the key map overlay as its own process: on Linux it runs through XWayland (an unmanaged window that
-    floats above everything and never takes focus, which Wayland doesn't allow ordinary windows to do)."""
-    actions.refresh_session_env()
-    env = dict(os.environ)
-    if not IS_WINDOWS and env.get("DISPLAY") and env.get("WAYLAND_DISPLAY"):
-        env["QT_QPA_PLATFORM"] = "xcb"
-    # `-m numpadctl_ui.hud` finds the package through the working directory, which is wherever the service was
-    # started from (Windows startup, a scheduled task...): put the folder holding the package on the path instead.
-    root = str(Path(__file__).resolve().parent.parent)
-    env["PYTHONPATH"] = os.pathsep.join([root] + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else []))
-    kwargs = {"creationflags": 0x08000008} if IS_WINDOWS else {"start_new_session": True}  # no console window, own group
-    if not IS_WINDOWS:
-        kill_stale_hud()
-    try:
-        hud_error_file().parent.mkdir(parents=True, exist_ok=True)
-        errors = open(hud_error_file(), "w", encoding="utf-8")  # its traceback, when it dies at once (no console on Windows)
-    except OSError:
-        errors = subprocess.DEVNULL
-    try:
-        process = subprocess.Popen([sys.executable, "-m", "numpadctl_ui.hud"], env=env, cwd=root, stdin=subprocess.DEVNULL,
-                                   stdout=subprocess.DEVNULL, stderr=errors, **kwargs)
-    finally:
-        if errors is not subprocess.DEVNULL:
-            errors.close()
-    try:
-        hud_pid_file().parent.mkdir(parents=True, exist_ok=True)
-        hud_pid_file().write_text(str(process.pid))
-    except OSError:
-        pass
-    return process
-
 
 # Used by the settings window and setup.sh.
 detect_device = numpad_input.detect_device
@@ -141,17 +63,15 @@ class Press:
 
 def _restart_in_place():
     """Run the updated code: replace this process with a fresh service (same PID under systemd)."""
-    import os
-    import sys
     os.chdir(updater.ROOT)
     os.execv(sys.executable, [sys.executable, "-m", "numpadctl", "run"])
 
 
 class Daemon:
     def __init__(self, run_action=None, restart=None, quit=None):
-        self.cfg = config.load()
         self.mtime = config.mtime()
-        self.pool = ThreadPoolExecutor(max_workers=4)
+        self.cfg = self.load_config() or config.idle()
+        self.pool = ThreadPoolExecutor(max_workers=ACTION_THREADS)
         self.run_action = run_action or self._submit
         self.presses = {}
         self.layer_held = False
@@ -168,11 +88,7 @@ class Daemon:
         self.clients = set()
         self.capturing = set()
         self.following = set()  # capturing clients that only want keys to select, not to learn new ones
-        self.hud_proc = None        # the key map overlay (numpadctl_ui/hud.py), a small separate process
-        self.hud_sig = None         # the look it was started with (it restarts when that changes)
-        self.hud_started = 0.0
-        self.hud_failures = 0
-        self.hud_retry = 0.0
+        self.overlay = overlay.OverlayProcess()   # the key map overlay (numpadctl_ui/hud.py), a small separate process
         self.hud_preview_until = 0.0
         self.hud_show_until = 0.0   # a preview is showing until then
         self.raw_clients = set()  # key tester windows: want every raw key event
@@ -187,11 +103,23 @@ class Daemon:
         self.released = set()   # extra devices given back to the system with the escape chord
         self.held = {}          # device id -> keys currently down on it (for that chord)
 
+    def load_config(self):
+        """The settings, or None when config.json has a mistake in it (logged and shown, with the line)."""
+        try:
+            return config.load()
+        except config.ConfigError as e:
+            log.error("can't use the settings file: %s", e)
+            actions.notify("Settings file has a mistake", f"{e}. Fix it and NumpadControl picks it up by itself.")
+            return None
+
     def reload_if_changed(self):
         mtime = config.mtime()
         if mtime != self.mtime:
             self.mtime = mtime
-            self.cfg = config.load()
+            cfg = self.load_config()
+            if cfg is None:   # keep the settings that worked
+                return
+            self.cfg = cfg
             log.info("config reloaded")
             self.sync_extra_keys()
 
@@ -293,6 +221,30 @@ class Daemon:
         """Two 0s in a burst are a "00" key only once you have added one (or are teaching the pad new keys)."""
         return self.learning() or keys.DOUBLE_ZERO in keys.extra_ids(self.cfg)
 
+    def not_run_because(self, key, down):
+        """Why this key event runs nothing (paused, Learn mode, or the settings window is in front), or None if it runs."""
+        if self.paused:
+            return "NumpadControl is paused"
+        if self.learning():
+            return "Learn mode is on in the settings window: keys are added there, never run"
+        if not self.capturing:
+            return None
+        # The settings window only wants to select (Tools > Select a key when I press it): the first press selects the key,
+        # and a quick second press of the same key runs it, so a demo from this window works without any setting.
+        if not down:
+            if key in self.pass_through:    # the release of a press that is running
+                self.pass_through.discard(key)
+                return None
+            return "its press was not run"
+        now = time.monotonic()
+        if self.selected_key == key and now - self.selected_at <= SELECT_RUN_WINDOW:
+            self.selected_key = None
+            self.pass_through.add(key)
+            return None
+        self.selected_key, self.selected_at = key, now
+        return (f"selected in the settings window, not run: press it again within {SELECT_RUN_WINDOW:g} s to run it "
+                "(or turn off Tools > Select a key when I press it)")
+
     def key_event(self, key, down):
         if down and not keys.known(key, self.cfg) and key not in self.unknown_logged:
             self.unknown_logged.add(key)
@@ -304,27 +256,10 @@ class Daemon:
             if down:
                 self.detect_future.set_result(self.current_device_spec())
             return
-        swallowed, why = bool(self.capturing or self.paused), None   # learn mode, the settings window in front, or paused
-        if swallowed and not self.paused and not (self.capturing - self.following):
-            # The settings window only wants to select (Tools > Select a key when I press it): the first press selects the key,
-            # and a quick second press of the same key runs it, so a demo from this window works without any setting.
-            if down:
-                now = time.monotonic()
-                if self.selected_key == key and now - self.selected_at <= SELECT_RUN_WINDOW:
-                    self.selected_key = None
-                    self.pass_through.add(key)
-                    swallowed = False
-                else:
-                    self.selected_key, self.selected_at = key, now
-                    why = (f"selected in the settings window, not run: press it again within {SELECT_RUN_WINDOW:g} s to run it "
-                           "(or turn off Tools > Select a key when I press it)")
-            elif key in self.pass_through:    # the release of a press that is running
-                self.pass_through.discard(key)
-                swallowed = False
-        if swallowed:
+        reason = self.not_run_because(key, down)
+        if reason:
             if down:   # say so: from outside, a key that does nothing looks the same as a key that never arrived
-                log.info("key %s: %s", key, why or ("NumpadControl is paused" if self.paused else
-                                                      "Learn mode is on in the settings window: keys are added there, never run"))
+                log.info("key %s: %s", key, reason)
             return
         if key == self.cfg.get("layer_key"):
             if self.layer_held != down:
@@ -514,41 +449,8 @@ class Daemon:
         shown = bool(self.cfg.get("layer_key")) or time.monotonic() < self.hud_preview_until
         return config.hud_settings(self.cfg)["enabled"] and shown
 
-    def stop_hud(self):
-        if self.hud_proc is not None and self.hud_proc.poll() is None:
-            self.hud_proc.terminate()
-        self.hud_proc = None
-        hud_pid_file().unlink(missing_ok=True)
-
     def ensure_hud(self):
-        """Start, restart or stop the key map overlay process so it runs exactly when it can be needed (a layer key
-        is set and it is on, or a preview), restart it when the look changes, and back off when it keeps dying."""
-        look = (self.cfg.get("appearance"), self.cfg.get("accent"), self.cfg.get("contrast"),
-                json.dumps(config.look_settings(self.cfg), sort_keys=True))   # Settings → Appearance too
-        alive = self.hud_proc is not None and self.hud_proc.poll() is None
-        now = time.monotonic()
-        if self.hud_proc is not None and not alive:  # it ended by itself
-            quick = now - self.hud_started < HUD_QUICK_FAILURE
-            self.hud_failures = self.hud_failures + 1 if quick else 0
-            if quick:
-                self.hud_retry = now + min(60, 5 * self.hud_failures)
-                log.warning("the key map overlay stopped at once (%s time(s), exit code %s); trying again in %d s%s",
-                            self.hud_failures, self.hud_proc.returncode, self.hud_retry - now,
-                            f"; it printed: {hud_error_tail()}" if hud_error_tail() else "")
-            self.hud_proc = None
-        if alive and (not self.hud_wanted() or look != self.hud_sig):
-            self.stop_hud()
-            alive = False
-        if not alive and self.hud_wanted() and now >= self.hud_retry:
-            actions.refresh_session_env()
-            if not display_ready():       # the desktop isn't up yet: wait quietly, don't start (and crash) the overlay
-                return
-            try:
-                self.hud_proc = spawn_hud()
-                self.hud_sig, self.hud_started = look, now
-            except OSError as e:
-                log.warning("can't start the key map overlay: %s", e)
-                self.hud_retry = now + 30
+        self.overlay.ensure(self.cfg, self.hud_wanted())
 
     async def manage_hud(self):
         try:
@@ -557,7 +459,7 @@ class Daemon:
                 self.ensure_hud()
                 await asyncio.sleep(HUD_CHECK_SECONDS)
         finally:
-            self.stop_hud()
+            self.overlay.stop()
 
     # ------------------------------------------------------------ settings window link
     def status(self):
@@ -811,15 +713,12 @@ class Daemon:
         told = None
         while True:
             mode = self.cfg.get("updates", "auto")
-            if mode == "auto" and updater.packaged():
-                mode = "notify"  # the package manager installs updates, not us
             if mode in ("auto", "notify") and updater.due():
                 tag = await asyncio.to_thread(updater.check)
                 if tag and mode == "notify" and tag != told:
                     told = tag
-                    actions.notify("NumpadControl update", f"Version {tag[1:]} is out: " + (
-                                       "update it with your package manager (yay -Syu)." if updater.packaged() else
-                                       "run the installer or `python -m numpadctl update` to get it."))
+                    actions.notify("NumpadControl update", f"Version {tag[1:]} is out: "
+                                   "run the installer or `python -m numpadctl update` to get it.")
                 elif tag and mode == "auto":
                     while self.presses or self.layer_held:  # not in the middle of using the numpad
                         await asyncio.sleep(5)
@@ -853,13 +752,13 @@ class Daemon:
         await self.serve()
         updates = asyncio.create_task(self.update_loop())
         devices = asyncio.create_task(self.manage_devices())
-        overlay = asyncio.create_task(self.manage_hud())
+        hud = asyncio.create_task(self.manage_hud())
         try:
             await self._device_loop()
         finally:  # quitting (the task is cancelled): let the numpad and the connection go
             updates.cancel()
             devices.cancel()
-            overlay.cancel()
+            hud.cancel()
             if self.numpad is not None:
                 self.numpad.close()
                 self.numpad = None

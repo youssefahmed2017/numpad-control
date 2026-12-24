@@ -26,7 +26,7 @@ foreach ($path in $python, (Join-Path $dir "numpad-control.pyw"), (Join-Path $di
 }
 
 $env:QT_QPA_PLATFORM = "offscreen"
-& $python -c "import numpadctl, numpadctl_ui.window, numpadctl.platform.windows_tray as t, PySide6.QtWidgets, pystray; from numpadctl import updater; assert updater.installer_install() and not updater.packaged(); print('installed copy imports fine, version', numpadctl.__version__)"
+& $python -c "import numpadctl, numpadctl_ui.window, numpadctl.platform.windows_tray as t, PySide6.QtWidgets, pystray; from numpadctl import updater; assert updater.installer_install(); print('installed copy imports fine, version', numpadctl.__version__)"
 if ($LASTEXITCODE -ne 0) { throw "The installed copy didn't start." }
 
 # The pruned Qt must still open the real window: offscreen, and with the Windows platform plugin the app uses.

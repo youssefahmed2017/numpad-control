@@ -7,10 +7,10 @@ from pathlib import Path
 
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
-from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
 from numpadctl import config, desktop, ui_common
-from numpadctl.platform import IS_WINDOWS, paths
+from numpadctl.platform import IS_WINDOWS, paths, system
 from . import effects, theme, tokens
 from .window import MainWindow
 
@@ -54,7 +54,18 @@ def run(args=()):
     server = QLocalServer()
     server.listen(_server_name())
 
-    settings = config.load()
+    try:
+        settings = config.load()
+    except config.ConfigError as e:
+        if not hidden:
+            box = QMessageBox(QMessageBox.Warning, "NumpadControl", "The settings file has a mistake in it, so the settings "
+                              f"window can't open:\n\n{e}\n\nFix that line and open NumpadControl again.")
+            fix = box.addButton("Open the file", QMessageBox.AcceptRole)
+            box.addButton(QMessageBox.Close)
+            box.exec()
+            if box.clickedButton() is fix:
+                system.open_path(str(config.CONFIG_PATH))
+        return 1
     app.installEventFilter(ripples := effects.RippleFilter(app))  # ripples on every button press
     theme.apply(app, settings.get("appearance", "auto"), settings.get("accent", tokens.DEFAULT_ACCENT),
                 settings.get("contrast", "standard"), config.look_settings(settings))

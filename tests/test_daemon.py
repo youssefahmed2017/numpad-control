@@ -1,6 +1,10 @@
 import asyncio
 import json
+import os
+import tempfile
+import threading
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
@@ -363,6 +367,65 @@ class SocketOverTCPTest(SocketTest):
         await writer.drain()
         self.assertEqual(await asyncio.wait_for(reader.read(), 2), b"", "connection closed, nothing sent")
         writer.close()
+
+
+class SettingsFileTest(unittest.TestCase):
+    """A mistake in config.json must not stop the service: the last good settings stay, and it says where the mistake is."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "config.json"
+        self.said = []
+        for patch in (mock.patch.object(daemon.config, "CONFIG_PATH", self.path),
+                      mock.patch.object(daemon.actions, "notify", lambda title, text: self.said.append(text))):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.stamp = 1_000_000_000
+
+    def write(self, text):
+        self.path.write_text(text)
+        self.stamp += 10
+        os.utime(self.path, (self.stamp, self.stamp))
+
+    def test_a_mistake_while_running_keeps_the_settings_that_worked(self):
+        self.write('{"layer_key": "."}')
+        d = daemon.Daemon(run_action=lambda *a: None)
+        self.write('{"layer_key": ".",}')
+        d.reload_if_changed()
+        d.reload_if_changed()
+        self.assertEqual(d.cfg["layer_key"], ".")
+        self.assertEqual(len(self.said), 1, "said once, not at every check")
+        self.assertIn("line 1", self.said[0])
+        self.write('{"layer_key": "/"}')
+        d.reload_if_changed()
+        self.assertEqual(d.cfg["layer_key"], "/", "picked up once it is fixed")
+
+    def test_starting_with_a_mistake_waits_for_the_fix(self):
+        self.write("{")
+        d = daemon.Daemon(run_action=lambda *a: None)
+        self.assertFalse(d.cfg["grab"])
+        self.assertEqual(len(self.said), 1)
+        self.write('{"layer_key": "/"}')
+        d.reload_if_changed()
+        self.assertEqual(d.cfg["layer_key"], "/")
+
+
+class WaitingMacroTest(unittest.TestCase):
+    def test_four_waiting_macros_do_not_hold_up_the_next_key(self):
+        go, ran = threading.Event(), threading.Event()
+        self.addCleanup(go.set)
+
+        def run(cfg, binding, trigger):
+            ran.set() if binding["action"] == "next" else go.wait(10)
+        with mock.patch.object(daemon.actions, "run", run), mock.patch.dict(daemon.actions.BY_ID, {"next": mock.Mock()}):
+            d = daemon.Daemon()
+            waiting = [d.run_action("1", b("wait"), "tap") for _ in range(4)]
+            d.run_action("2", b("next"), "tap")
+            self.assertTrue(ran.wait(5))
+            go.set()
+            for job in waiting:
+                job.result(5)
 
 
 if __name__ == "__main__":

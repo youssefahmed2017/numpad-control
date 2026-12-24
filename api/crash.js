@@ -1,6 +1,6 @@
 // POST /api/crash: the app sends a crash report here, only after the user pressed Send.
 import { neon } from "@neondatabase/serverless";
-import { MAX_BODY, MAX_PER_HOUR, addressHash, clientAddress, ensureTables, json, validate } from "./_lib.js";
+import { MAX_BODY, MAX_PER_HOUR, addressHash, clientAddress, ensureTables, forgetOldHashes, json, validate } from "./_lib.js";
 
 export async function handleCrash(request, sql, env) {
   if (request.method !== "POST") return json({ error: "POST only" }, 405, { allow: "POST" });
@@ -16,7 +16,7 @@ export async function handleCrash(request, sql, env) {
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM crash_rate WHERE h = ${who} AND t > now() - interval '1 hour'`;
   if (n >= MAX_PER_HOUR) return json({ error: "too many reports, try again later" }, 429, { "retry-after": "3600" });
   await sql`INSERT INTO crash_rate (h) VALUES (${who})`;
-  await sql`DELETE FROM crash_rate WHERE t < now() - interval '1 day'`;
+  await forgetOldHashes(sql);
 
   const title = `Crash: ${report.error}`.slice(0, 120);
   await sql`INSERT INTO crash_issues (signature, title, component, traceback)
