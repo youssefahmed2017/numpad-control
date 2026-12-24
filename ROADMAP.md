@@ -2,7 +2,7 @@
 
 What is planned for NumpadControl, and what it is waiting on. There are no dates: this is a one-person project, and some of
 this depends on other people (reviewers, a certificate authority). What already shipped is in the
-[changelog](CHANGELOG.md). The same list is on the website: <https://numpad.ahmedabdou.net/roadmap.html>.
+[changelog](CHANGELOG.md). The same list is on the website: <https://numpad.youssefcoder.dev/roadmap.html>.
 
 Something missing, or something you need first? [Open an issue](https://github.com/youssefahmed2017/numpad-control/issues).
 
@@ -14,7 +14,7 @@ Something missing, or something you need first? [Open an issue](https://github.c
   automatically (the release workflow already has the step; it needs a token in the repository's secrets).
 - **A code-signed Windows installer.** The application to SignPath Foundation (free signing for open source) is pending.
   Until then Windows SmartScreen may warn about the installer; releases themselves are already signed with the author's
-  own key, which the updater checks. The plan for it is on the [code signing page](https://numpad.ahmedabdou.net/code-signing.html).
+  own key, which the updater checks. The plan for it is on the [code signing page](https://numpad.youssefcoder.dev/code-signing.html).
 
 ## Next
 

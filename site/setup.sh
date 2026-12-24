@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # NumpadControl setup: install, uninstall, or reinstall/update. Run it and pick from the menu.
 #
-#   curl -fsSL numpad.ahmedabdou.net/install.sh | bash
+#   curl -fsSL numpad.youssefcoder.dev/install.sh | bash
 #   site/setup.sh               # from a clone
 #
 # Options (skip the menu):
@@ -311,7 +311,7 @@ use_latest_release() {
     if [ -z "$tag" ]; then
         if [ "$UNVERIFIED" = 1 ] && [ "$tried" = 0 ]; then warn "no release published yet; staying on the latest work"; return; fi
         echo "No release of NumpadControl with a valid signature was found, so nothing was installed." >&2
-        echo "  (If this is a surprise, the GitHub account may have been tampered with: see numpad.ahmedabdou.net/code-signing.html)" >&2
+        echo "  (If this is a surprise, the GitHub account may have been tampered with: see numpad.youssefcoder.dev/code-signing.html)" >&2
         exit 1
     fi
     [ "$UNVERIFIED" = 1 ] && warn "NUMPAD_CONTROL_UNVERIFIED=1: the signature of $tag was NOT checked"

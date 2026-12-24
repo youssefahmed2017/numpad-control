@@ -1,7 +1,7 @@
 # The NumpadControl website
 
 Plain HTML, CSS and JavaScript: no build step, no libraries. Vercel serves it at
-<https://numpad.ahmedabdou.net/> whenever `site/`, `docs/screenshots/` or `vercel.json` change on `main` (the project is
+<https://numpad.youssefcoder.dev/> whenever `site/`, `docs/screenshots/` or `vercel.json` change on `main` (the project is
 `numpad-control-site`; `vercel.json` copies the app screenshots into the site while it builds).
 
 ## Pages

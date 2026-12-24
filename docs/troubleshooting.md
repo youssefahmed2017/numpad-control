@@ -74,8 +74,8 @@ Which games and numpads people have tested: [docs/compatibility.md](compatibilit
 ## Privacy and crash reports
 NumpadControl collects nothing: no telemetry, no usage statistics, no account. If a part
 of it crashes, a plain system dialog asks whether to report that crash; the dialog shows what would be
-sent and **Yes** sends it to numpad.ahmedabdou.net (no account needed; listed on the
-[Issues page](https://numpad.ahmedabdou.net/issues.html)), and **No** sends nothing. If you are offline the report
+sent and **Yes** sends it to numpad.youssefcoder.dev (no account needed; listed on the
+[Issues page](https://numpad.youssefcoder.dev/issues.html)), and **No** sends nothing. If you are offline the report
 waits and you are asked again at the next start. The report (the error and where it happened, the version, the
 system; your user name and home folder taken out) is also kept in
 `~/.local/state/numpad-control/crashes/` (Windows: `%LOCALAPPDATA%\numpad-control\state\crashes`).
@@ -84,6 +84,6 @@ system; your user name and home folder taken out) is also kept in
 The only other times it uses the network: once a day it asks GitHub whether a new version exists (turn it off or
 set it to only tell you with `"updates": "off"` / `"notify"` in `config.json`), and **Tools ▾ → Browse library…**
 downloads the profile list and the profile you pick from GitHub, only when you open it. Nothing about you is sent.
-Stickers never leave your computer. The same text is on the [privacy page](https://numpad.ahmedabdou.net/privacy.html).
+Stickers never leave your computer. The same text is on the [privacy page](https://numpad.youssefcoder.dev/privacy.html).
 
 ![The crash dialog on Linux (xmessage, the most basic of the dialogs it can use)](screenshots/crash-dialog-linux.png)

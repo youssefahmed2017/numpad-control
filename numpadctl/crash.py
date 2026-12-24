@@ -8,7 +8,7 @@ things work. Only when a part of NumpadControl crashes:
   2. a plain system dialog, not Qt (which may be what broke), asks
      "NumpadControl crashed. Do you want to report it?  [Yes] [No]";
   3. the dialog shows what would be sent. Yes sends it to the NumpadControl website
-     (numpad.ahmedabdou.net/api/crash, listed on its Issues page: no account needed);
+     (numpad.youssefcoder.dev/api/crash, listed on its Issues page: no account needed);
      No sends nothing (the file stays, for you to look at).
 
 Each step falls back to the next, so even a crash handler in trouble can't hide a crash:
@@ -38,8 +38,8 @@ from pathlib import Path
 from .platform import IS_WINDOWS, paths
 
 ROOT = Path(__file__).resolve().parent.parent
-REPORT_URL = "https://numpad.ahmedabdou.net/api/crash"
-ISSUES_PAGE = "https://numpad.ahmedabdou.net/issues.html"
+REPORT_URL = "https://numpad.youssefcoder.dev/api/crash"
+ISSUES_PAGE = "https://numpad.youssefcoder.dev/issues.html"
 SEND_TIMEOUT = 10          # seconds to wait for the website
 KEEP_REPORTS = 20          # older crash files are deleted
 REPEAT_WINDOW = 3600       # the same crash again within an hour isn't asked about again
@@ -188,7 +188,7 @@ def _message(report):
     return (f"NumpadControl's {report.get('component', 'program')} crashed:\n\n"
             f"{report.get('error', '')}\n\n"
             "Do you want to report it?\n\n"
-            "Yes sends the details below to numpad.ahmedabdou.net (no account needed), where "
+            "Yes sends the details below to numpad.youssefcoder.dev (no account needed), where "
             "crashes are listed on the Issues page. No sends nothing.\n\n"
             f"Sent: part {sent['component']}, version {sent['version']}, {sent['system']}, "
             f"Python {sent['python']}, and where in the code it failed:\n\n{shown}")

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://numpad.ahmedabdou.net/sitemap.xml
+Sitemap: https://numpad.youssefcoder.dev/sitemap.xml

@@ -32,7 +32,7 @@ is something that was forgotten once.
 - [ ] The Tests workflow goes green on Linux and Windows. If a run hangs, look at which test is waiting (a test that opens
   a real dialog blocks CI forever: mock `dialogs.ask_save_changes`, `QMessageBox`, and the like).
 - [ ] The Docs screenshots workflow ran if `numpadctl_ui/` changed; pull the bot's commit.
-- [ ] If the site changed: it is live at both addresses (numpad.ahmedabdou.net on Vercel, and GitHub Pages).
+- [ ] If the site changed: it is live at both addresses (numpad.youssefcoder.dev on Vercel, and GitHub Pages).
 
 ## Every release
 
@@ -76,4 +76,6 @@ surrounds it.
   installed copies can no longer update.
 - **`WINGET_TOKEN`** (a classic personal access token with `public_repo`) is a repository secret.
 - The website is served by two things, which must both be kept alive: Vercel (project `numpad-control-site`, domain
-  numpad.ahmedabdou.net, DNS at Cloudflare, owned by the domain's owner) and GitHub Pages.
+  numpad.youssefcoder.dev, DNS at Cloudflare) and GitHub Pages.
+- The old domain numpad.ahmedabdou.net must stay on the same Vercel project, serving the site and not redirecting: copies up
+  to 1.0.5 send their crash reports to it, and old install commands use it.

@@ -65,7 +65,7 @@ class CrashTest(unittest.TestCase):
         self.assertEqual(set(sent), {"component", "version", "system", "python", "error", "traceback", "signature", "note"})
         self.assertEqual((sent["component"], sent["error"]), ("service", "ValueError: boom"))
         self.assertIn("raise ValueError", sent["traceback"])
-        self.assertIn("numpad.ahmedabdou.net", dialog.call_args.args[0])  # the dialog says where it goes
+        self.assertIn("numpad.youssefcoder.dev", dialog.call_args.args[0])  # the dialog says where it goes
         self.assertIn("ValueError: boom", dialog.call_args.args[0])
 
     def test_the_post_goes_to_the_website_and_needs_its_ok(self):

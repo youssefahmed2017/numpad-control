@@ -8,7 +8,7 @@ Turn a cheap USB numpad into a Stream Deck-style control pad on Linux and Window
 Each key can open apps, control OBS, mute your mic, switch windows, type text or run a macro.
 You set it up in a settings window, no code needed. Free and open source (GPL-3.0).
 
-[![A finger presses 1 on a real numpad and the browser opens. Click to watch the 25-second demo](docs/screenshots/demo.gif)](https://numpad.ahmedabdou.net/#video)
+[![A finger presses 1 on a real numpad and the browser opens. Click to watch the 25-second demo](docs/screenshots/demo.gif)](https://numpad.youssefcoder.dev/#video)
 
 ![The settings window: a numpad on the left, the selected key's "Go live" macro on the right](docs/screenshots/macro.png)
 
@@ -38,7 +38,7 @@ New to it? Try the [recipes](docs/recipes.md): a stream deck, a mic panic button
 
 | Platform | Download |
 |----------|----------|
-| Linux    | [![Install on Linux](https://img.shields.io/badge/Install%20on-Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://numpad.ahmedabdou.net/) |
+| Linux    | [![Install on Linux](https://img.shields.io/badge/Install%20on-Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://numpad.youssefcoder.dev/) |
 | Windows  | [![Download for Windows](https://img.shields.io/badge/Download%20for-Windows-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/youssefahmed2017/numpad-control/releases/latest) |
 | Source   | [![Get it on GitHub](https://img.shields.io/badge/Get%20it%20on-GitHub-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/youssefahmed2017/numpad-control) |
 
@@ -46,14 +46,14 @@ Or use the commands below.
 
 **Linux**
 
-    curl -fsSL numpad.ahmedabdou.net/install.sh | bash
+    curl -fsSL numpad.youssefcoder.dev/install.sh | bash
 
 The script installs only a release signed with the author's key, and nothing if none checks out
 (the key's fingerprint is in [SECURITY.md](SECURITY.md)).
 
 **Windows** (PowerShell)
 
-    irm numpad.ahmedabdou.net/install.ps1 | iex
+    irm numpad.youssefcoder.dev/install.ps1 | iex
 
 On Windows you can also use the installer from [Releases](https://github.com/youssefahmed2017/numpad-control/releases)
 (`winget install YoussefAhmed.NumpadControl` once it is in winget). It is not code-signed yet,
@@ -63,7 +63,7 @@ Then open **NumpadControl** from your app menu, click a key, pick an action, Sav
 
 Tested on Arch Linux with Hyprland, KDE Plasma 6 and XFCE, on GNOME (Wayland, with limits)
 and on Windows (newer, still being tested). Website:
-[numpad.ahmedabdou.net](https://numpad.ahmedabdou.net/).
+[numpad.youssefcoder.dev](https://numpad.youssefcoder.dev/).
 
 ## Docs
 - [Features and every action](docs/features.md): keys, macros, profiles, layers, modes, OBS, appearance

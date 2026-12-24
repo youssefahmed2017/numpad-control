@@ -6,6 +6,10 @@ what is planned is in [ROADMAP.md](ROADMAP.md). Dates are the day the release wa
 
 ## [Unreleased]
 
+### Changed
+- **The website moved to [numpad.youssefcoder.dev](https://numpad.youssefcoder.dev/).** The install commands, the links and
+  the crash reports use the new address. The old one, numpad.ahmedabdou.net, keeps working for copies already installed.
+
 ## [1.0.5] - 2026-12-24
 
 ### Added

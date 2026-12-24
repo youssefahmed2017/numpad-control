@@ -155,7 +155,7 @@ says why. Send that text, or the log from **Show log**.
    installs the new packages, adds Start-menu entries and restarts NumpadControl;
    Interception is already installed, so no restart is needed):
 
-       irm numpad.ahmedabdou.net/install.ps1 | iex
+       irm numpad.youssefcoder.dev/install.ps1 | iex
 
 3. **Open the settings window**: left-click the tray icon, or Start menu →
    **NumpadControl Settings**. It's the same window as on Linux.

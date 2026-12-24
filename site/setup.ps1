@@ -1,7 +1,7 @@
 # NumpadControl setup for Windows (Windows PowerShell 5.1 or PowerShell 7): install, uninstall or
 # reinstall/update, from a menu. (The installer .exe from the Releases page does the same without PowerShell.)
 #
-#   irm numpad.ahmedabdou.net/install.ps1 | iex
+#   irm numpad.youssefcoder.dev/install.ps1 | iex
 #
 # or, from a copy of the project:  powershell -ExecutionPolicy Bypass -File site\setup.ps1 [options]
 #

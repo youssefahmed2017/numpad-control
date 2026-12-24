@@ -1,5 +1,5 @@
 // POST /api/issue-status: the maintainer marks an issue open / fixed / wontfix / duplicate.
-//   curl -X POST https://numpad.ahmedabdou.net/api/issue-status -H "authorization: Bearer $ADMIN_TOKEN" \
+//   curl -X POST https://numpad.youssefcoder.dev/api/issue-status -H "authorization: Bearer $ADMIN_TOKEN" \
 //        -d '{"signature":"0123456789ab","status":"fixed","fixed_in":"1.0.3"}'   (a crash)
 //        -d '{"attachment":"<name>.png","action":"approve"|"delete"}'             (a picture; GET ?pending=1 lists the waiting ones)
 //        -d '{"id":7,"status":"hidden"}'                                          (a problem report typed on the site)

@@ -14,7 +14,7 @@ copy: a few tests use Qt's test module, which the app doesn't need.
 ### Linux
 One command (as your normal user; it asks for your password when it needs sudo):
 
-    curl -fsSL numpad.ahmedabdou.net/install.sh | bash
+    curl -fsSL numpad.youssefcoder.dev/install.sh | bash
 
 It shows the NumpadControl logo and a menu: **[1] Install, [2] Uninstall, [3] Reinstall /
 Update, [0] Quit**. (`--install`, `--uninstall` and `--update` skip the menu.) Install:
@@ -48,7 +48,7 @@ settings window start hidden at login.
 ### Windows
 Paste this into PowerShell (as your normal user):
 
-    irm numpad.ahmedabdou.net/install.ps1 | iex
+    irm numpad.youssefcoder.dev/install.ps1 | iex
 
 It installs Python if needed (winget), downloads NumpadControl (git, or a zip if git
 isn't installed), creates the Python environment, adds **NumpadControl** and
